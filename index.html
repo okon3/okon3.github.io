@@ -1,17 +1,77 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-  <title>okon3</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#020502">
+    <meta name="description" content="Luca is a Tech Advisor focused on the architecture and delivery of data-intensive web applications.">
+    <meta property="og:title" content="Luca — Tech Advisor">
+    <meta property="og:description" content="Web architecture for complex data.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://okon3.github.io/">
+    <title>Luca — Tech Advisor</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
   </head>
-  <body>
-  <p>I'm Luca and i'm a programmer! YAY!</p>
-  <p>My Projects:</p>
-  <ul>
-		<li><a href="KB">KB</a> : My personal KB</li>
-  	<li><a href="PhotoMapJS">PhotoMapJS</a> : a FULL CLIENT SIDE map that displays your photos!!! (Still need to figure out some little problems with some photos, so maybe no every photo will work)</li>
-    <li><a href="Tper">TperMap</a> : Map with all the bus stops of Bologna (also live on <a href="http://www.bolognabus.info">BolognaBus</a>)</li>
-    <li><a href="Fractal">Fractal</a> : Simple fractal explorer (code by: <a href="http://slicker.me/fractals/fractals.htm">http://slicker.me/fractals/fractals.htm</a>)</li>
-    <li><a href="reer">Rete Escursionistica Emilia-Romagna</a> : Hiking map of Emilia-Romagna</li>
-  </ul>
+  <body class="flex min-h-svh min-w-80 flex-col justify-center bg-void font-mono text-base leading-[1.7] text-paper max-md:justify-start">
+    <a class="fixed top-4 left-4 z-50 -translate-y-[200%] bg-acid px-3 py-2 text-void focus:translate-y-0" href="#main">Skip to content</a>
+
+    <header class="pt-4">
+      <div class="mx-auto flex min-h-16 w-[calc(100%-3rem)] max-w-[72.5rem] items-center border-2 border-acid bg-panel px-[18px] shadow-[5px_5px_0_#315a1d] max-md:w-[calc(100%-1.5rem)]">
+        <a class="inline-flex items-center gap-3 font-pixel text-[.68rem] uppercase no-underline" href="/" aria-label="Luca — homepage">
+          <span class="grid size-[30px] place-items-center border border-paper bg-acid font-pixel text-[.78rem] text-void" aria-hidden="true">L</span>
+          <span>Luca</span>
+        </a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="relative mx-auto mt-3 flex w-[calc(100%-3rem)] max-w-[72.5rem] flex-col border border-line bg-panel px-[clamp(2rem,6vw,5rem)] py-[clamp(2.75rem,4vw,3.5rem)] shadow-[7px_7px_0_#315a1d] max-md:mb-8 max-md:w-[calc(100%-1.5rem)] max-md:px-5 max-md:pt-12 max-md:pb-16" aria-labelledby="hero-title">
+        <p class="m-0 font-pixel text-[.67rem] tracking-[.04em] text-acid uppercase">
+          Luca · Tech Advisor at
+          <a class="underline decoration-line underline-offset-4 hover:text-paper" href="https://iconsulting.com/" target="_blank" rel="noreferrer">Iconsulting</a>
+        </p>
+        <h1 class="mt-6 mb-0 max-w-[62.5rem] text-[clamp(3.2rem,5vw,4.5rem)] leading-[1.03] font-normal tracking-[-.06em] max-md:text-[clamp(2.65rem,13vw,4.5rem)]" id="hero-title">
+          I lead web architecture<br><span class="text-acid">for complex data.</span>
+        </h1>
+        <div class="mt-10 max-w-[46rem] space-y-4 text-[clamp(1rem,1.7vw,1.15rem)] text-muted">
+          <p class="m-0">
+            Since 2014, I have turned complex data requirements into custom web platforms
+            for reporting, data visualization and geospatial analysis.
+          </p>
+          <p class="m-0">
+            Today my work spans software architecture, technical planning, client advisory
+            and the coordination of multiple development teams.
+          </p>
+        </div>
+
+        <dl class="mt-[clamp(2.75rem,5vw,4rem)] grid max-w-[57rem] grid-cols-3 border border-line max-md:grid-cols-1">
+          <div class="border-r border-line p-4 max-md:border-r-0 max-md:border-b">
+            <dt class="font-pixel text-[.52rem] text-acid uppercase">Experience</dt>
+            <dd class="mt-1 mb-0 text-[.85rem]">10+ years · since 2014</dd>
+          </div>
+          <div class="border-r border-line p-4 max-md:border-r-0 max-md:border-b">
+            <dt class="font-pixel text-[.52rem] text-acid uppercase">Scope</dt>
+            <dd class="mt-1 mb-0 text-[.85rem]">Architecture · advisory · delivery</dd>
+          </div>
+          <div class="p-4">
+            <dt class="font-pixel text-[.52rem] text-acid uppercase">Leadership</dt>
+            <dd class="mt-1 mb-0 text-[.85rem]">Multiple teams · 2–6 developers</dd>
+          </div>
+        </dl>
+
+        <div class="mt-4 grid max-w-[57rem] grid-cols-[10rem_1fr] border border-line text-[.78rem] max-md:grid-cols-1">
+          <div class="border-r border-line p-4 font-pixel text-[.52rem] text-acid uppercase max-md:border-r-0 max-md:border-b">Selected stack</div>
+          <div class="space-y-2 p-4 text-muted">
+            <p class="m-0"><span class="text-paper">Applications:</span> Angular · React · Java · C# · Oracle SQL · Azure</p>
+            <p class="m-0"><span class="text-paper">Data & geospatial:</span> Apache ECharts · Leaflet · OpenLayers · OpenStreetMap · GraphHopper · QGIS</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
   </body>
 </html>
