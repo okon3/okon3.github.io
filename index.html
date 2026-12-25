@@ -3,75 +3,162 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#020502">
-    <meta name="description" content="Luca is a Tech Advisor focused on the architecture and delivery of data-intensive web applications.">
-    <meta property="og:title" content="Luca — Tech Advisor">
-    <meta property="og:description" content="Web architecture for complex data.">
+    <meta name="theme-color" content="#a8ff22">
+    <title>Luca, Tech Advisor</title>
+    <meta name="description" content="Luca builds web platforms for complicated data: reporting, data visualization and geospatial analysis.">
+    <meta property="og:title" content="Luca, Tech Advisor">
+    <meta property="og:description" content="Web platforms for complicated data.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://okon3.github.io/">
-    <title>Luca — Tech Advisor</title>
+    <meta property="og:image" content="https://okon3.github.io/share.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="The name Luca as a relief drawn with contour lines, on bright green.">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="preload" href="fonts/sofia-sans-semi-condensed.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="js/main.js"></script>
+    <!-- Without scripts there is no drawing: only the words, one coloured band after the other. -->
+    <noscript>
+      <style>
+        section { height: auto !important; }
+        .frame { position: static; height: auto; padding-block: 6rem 4rem; }
+        .margin p { position: absolute; }
+        .js { display: none !important; }
+      </style>
+    </noscript>
   </head>
-  <body class="flex min-h-svh min-w-80 flex-col justify-center bg-void font-mono text-base leading-[1.7] text-paper max-md:justify-start">
-    <a class="fixed top-4 left-4 z-50 -translate-y-[200%] bg-acid px-3 py-2 text-void focus:translate-y-0" href="#main">Skip to content</a>
+  <body>
+    <canvas id="dots" aria-hidden="true"></canvas>
 
-    <header class="pt-4">
-      <div class="mx-auto flex min-h-16 w-[calc(100%-3rem)] max-w-[72.5rem] items-center border-2 border-acid bg-panel px-[18px] shadow-[5px_5px_0_#315a1d] max-md:w-[calc(100%-1.5rem)]">
-        <a class="inline-flex items-center gap-3 font-pixel text-[.68rem] uppercase no-underline" href="/" aria-label="Luca — homepage">
-          <span class="grid size-[30px] place-items-center border border-paper bg-acid font-pixel text-[.78rem] text-void" aria-hidden="true">L</span>
-          <span>Luca</span>
-        </a>
-      </div>
-    </header>
-
-    <main id="main">
-      <section class="relative mx-auto mt-3 flex w-[calc(100%-3rem)] max-w-[72.5rem] flex-col border border-line bg-panel px-[clamp(2rem,6vw,5rem)] py-[clamp(2.75rem,4vw,3.5rem)] shadow-[7px_7px_0_#315a1d] max-md:mb-8 max-md:w-[calc(100%-1.5rem)] max-md:px-5 max-md:pt-12 max-md:pb-16" aria-labelledby="hero-title">
-        <p class="m-0 font-pixel text-[.67rem] tracking-[.04em] text-acid uppercase">
-          Luca · Tech Advisor at
-          <a class="underline decoration-line underline-offset-4 hover:text-paper" href="https://iconsulting.com/" target="_blank" rel="noreferrer">Iconsulting</a>
-        </p>
-        <h1 class="mt-6 mb-0 max-w-[62.5rem] text-[clamp(3.2rem,5vw,4.5rem)] leading-[1.03] font-normal tracking-[-.06em] max-md:text-[clamp(2.65rem,13vw,4.5rem)]" id="hero-title">
-          I lead web architecture<br><span class="text-acid">for complex data.</span>
-        </h1>
-        <div class="mt-10 max-w-[46rem] space-y-4 text-[clamp(1rem,1.7vw,1.15rem)] text-muted">
-          <p class="m-0">
-            Since 2014, I have turned complex data requirements into custom web platforms
-            for reporting, data visualization and geospatial analysis.
-          </p>
-          <p class="m-0">
-            Today my work spans software architecture, technical planning, client advisory
-            and the coordination of multiple development teams.
-          </p>
+    <main>
+      <section class="acid hero" data-scene="hero">
+        <div class="frame">
+          <nav aria-label="Main">
+            <a href="#projects">Projects</a>
+            <a href="https://github.com/okon3">GitHub</a>
+          </nav>
+          <div class="text low" data-quiet>
+            <h1>I’m Luca. I build web platforms for complicated data.</h1>
+            <p class="lines js">These are contour lines: each one joins points at the same height. <span class="mouse">Point at one to follow it</span><span class="touch">Tap one to follow it</span>, or scroll to see them from above.</p>
+            <p class="dots-only">These dots are a landscape, and the hills are my name. Scroll to see it from above.</p>
+          </div>
         </div>
+        <div class="margin"><p>I made this site with the help of AI.</p></div>
+      </section>
 
-        <dl class="mt-[clamp(2.75rem,5vw,4rem)] grid max-w-[57rem] grid-cols-3 border border-line max-md:grid-cols-1">
-          <div class="border-r border-line p-4 max-md:border-r-0 max-md:border-b">
-            <dt class="font-pixel text-[.52rem] text-acid uppercase">Experience</dt>
-            <dd class="mt-1 mb-0 text-[.85rem]">10+ years · since 2014</dd>
+      <section class="night map" data-scene="map">
+        <div class="frame">
+          <div class="text low" data-quiet>
+            <h2>My name, as a map.</h2>
+            <p>Take out the noise, find the right angle, and draw it so that anyone can read it. I’ve been doing this for a living since 2014, with custom web platforms for reporting, data visualization and geospatial analysis.</p>
           </div>
-          <div class="border-r border-line p-4 max-md:border-r-0 max-md:border-b">
-            <dt class="font-pixel text-[.52rem] text-acid uppercase">Scope</dt>
-            <dd class="mt-1 mb-0 text-[.85rem]">Architecture · advisory · delivery</dd>
-          </div>
-          <div class="p-4">
-            <dt class="font-pixel text-[.52rem] text-acid uppercase">Leadership</dt>
-            <dd class="mt-1 mb-0 text-[.85rem]">Multiple teams · 2–6 developers</dd>
-          </div>
-        </dl>
+        </div>
+      </section>
 
-        <div class="mt-4 grid max-w-[57rem] grid-cols-[10rem_1fr] border border-line text-[.78rem] max-md:grid-cols-1">
-          <div class="border-r border-line p-4 font-pixel text-[.52rem] text-acid uppercase max-md:border-r-0 max-md:border-b">Selected stack</div>
-          <div class="space-y-2 p-4 text-muted">
-            <p class="m-0"><span class="text-paper">Applications:</span> Angular · React · Java · C# · Oracle SQL · Azure</p>
-            <p class="m-0"><span class="text-paper">Data & geospatial:</span> Apache ECharts · Leaflet · OpenLayers · OpenStreetMap · GraphHopper · QGIS</p>
+      <section class="night chart" data-scene="chart">
+        <div class="frame">
+          <div class="text high" data-quiet>
+            <h2>The same thing, as a chart.</h2>
+            <p>Today I’m a Tech Advisor at <a href="https://www.iconsulting.com/">Iconsulting</a>. I look after software architecture, technical planning and advice to clients, and I coordinate several development teams of two to six people.</p>
+            <p>We work with Angular, React, Java, C#, Oracle SQL and Azure. For maps and charts: ECharts, Leaflet, OpenLayers, OpenStreetMap, GraphHopper and QGIS.</p>
+          </div>
+          <div class="axis" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="sheet cards" data-scene="cards" id="projects">
+        <div class="frame">
+          <div class="grid" role="group" aria-label="Example map, 11 by 11 squares. Move with the arrow keys."></div>
+          <div class="text side" data-quiet>
+            <h2>Projects</h2>
+            <h3>MapCrafters</h3>
+            <p>In the board game Cartographers everyone draws a map, then someone has to count the points. MapCrafters reads a photo of the sheet and counts them.</p>
+            <p class="js">Yellow squares are the ones it isn’t sure about, so it asks. Click one to confirm it, click again to change it.</p>
+            <p class="score js" aria-live="polite"><b id="points">0</b> <span>points for forests on the edge</span></p>
+            <a class="open" href="https://map-crafters.web.app">Open MapCrafters</a>
+            <small>In Italian</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="petrol dinner" data-scene="dinner">
+        <div class="frame">
+          <div class="text middle" data-quiet>
+            <h3>Tutti da me</h3>
+            <p>It means “everyone at my place”. You’re having people over: send them one link, and they say if they’re coming and what they’ll bring. Nobody needs an account.</p>
+            <p class="js">Ring a bell to see who answers.</p>
+            <p class="score js" aria-live="polite"><b id="coming">0</b> <span id="missing">coming</span></p>
+            <a class="open" href="https://tuttidame.web.app">Open Tutti da me</a>
+            <small>In English, Italian, French, Spanish and German</small>
+          </div>
+          <div class="bells"></div>
+        </div>
+      </section>
+
+      <section class="bench maestro" data-scene="maestro">
+        <div class="frame">
+          <div class="text high" data-quiet>
+            <div>
+              <h3>Maestro</h3>
+              <p id="job" class="js">Point at an agent to see its job.</p>
+            </div>
+            <div>
+              <p>A small software team made of AI agents, for Claude Code. The project manager plans with you, the architect splits the work, two implementers write code side by side. Others test and review what comes out.</p>
+              <a class="open" href="https://github.com/okon3/maestro">See Maestro on GitHub</a>
+            </div>
+            <div class="js">
+              <p class="score"><b id="merged">0</b> <span id="queued">tasks finished</span></p>
+              <button type="button" id="task">Give them a task</button>
+            </div>
+          </div>
+          <div class="agents"></div>
+        </div>
+      </section>
+
+      <section class="night walk" data-scene="walk">
+        <div class="frame">
+          <div class="text low" data-quiet>
+            <h2>Away from work</h2>
+            <div class="bits">
+              <div>
+                <h3>Hiking</h3>
+                <p>I’m a certified hiking guide and a member of AIGAE.</p>
+              </div>
+              <div>
+                <h3>Sport</h3>
+                <p>I run trails and do CrossFit.</p>
+              </div>
+              <div>
+                <h3>Kitchen and board games</h3>
+                <p>I make tortellini by hand and love board games.</p>
+              </div>
+              <div>
+                <h3>Home servers</h3>
+                <p>At home I run my own servers, and Home Assistant runs the house.</p>
+              </div>
+              <div>
+                <h3>Software for myself</h3>
+                <p>Recippy plans my meals and writes the shopping list. Pocket Factory is a game for a <span class="whole">pocket-sized</span> computer.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="acid end" data-scene="end">
+        <div class="frame">
+          <div class="text low" data-quiet>
+            <h2>I’m <a href="https://github.com/okon3">okon3 on GitHub</a>.</h2>
+            <div>
+              <p>I work at <a href="https://www.iconsulting.com/">Iconsulting</a>.</p>
+              <p>I made this site with the help of AI.</p>
+              <small class="js">This page is 12,288 dots, always the same ones, from the first screen to this one.</small>
+            </div>
           </div>
         </div>
       </section>
     </main>
-
   </body>
 </html>

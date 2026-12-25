@@ -1,0 +1,564 @@
+@font-face {
+  font-family: 'Sofia Sans Semi Condensed';
+  src: url('fonts/sofia-sans-semi-condensed.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-display: swap;
+}
+/* While that one loads: Arial, squeezed to the same width, so lines break in the same places. */
+@font-face {
+  font-family: 'Waiting';
+  src: local('Arial'), local('Roboto');
+  font-weight: 1 599;
+  size-adjust: 91%;
+}
+@font-face {
+  font-family: 'Waiting';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold');
+  font-weight: 600 1000;
+  size-adjust: 87%;
+}
+
+/* Acid and night come from the previous version of this site; each project brings its own colours. */
+:root {
+  --night: #0a1a0e;
+  --acid: #a8ff22;
+  --paper: #eaffdc;
+  --sheet: #d5dde8;
+  --navy: #23305c;
+  --petrol: #0f4a60;
+  --lamp: #ffe99c;
+  --bench: #e6ebf0;
+  --slate: #141c26;
+  --edge: clamp(1rem, 3.3vw, 4rem);
+  --tight: 0.93;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--acid);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  color: var(--night);
+  font: 480 clamp(1.3rem, min(1.36vw, 2.45vh), 1.65rem) / 1.38 'Sofia Sans Semi Condensed', 'Waiting', 'Arial Narrow', sans-serif;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  line-height: var(--tight);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 7.7em;
+  font-size: clamp(2.7rem, 6.1vw, 6.6rem);
+}
+
+h2,
+h3 {
+  font-size: clamp(2.4rem, 4.9vw, 5.2rem);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.16em;
+}
+
+a:hover {
+  text-decoration-thickness: 0.18em;
+}
+
+small {
+  font-size: 0.81em;
+  line-height: 1.35;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
+/* ---- The dots sit above the coloured grounds and below the words ---- */
+
+#dots {
+  position: fixed;
+  z-index: 1;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+
+section {
+  position: relative;
+  height: 190svh;
+  color: var(--text);
+  background: var(--ground);
+}
+
+.frame {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 100svh;
+  padding: var(--edge);
+  display: flex;
+}
+
+/* --mark is the ink of the dots and of the contour lines. */
+.acid {
+  --ground: var(--acid);
+  --text: var(--night);
+  --mark: #0a1a0e;
+}
+.night {
+  --ground: var(--night);
+  --text: var(--paper);
+  --mark: #a8ff22;
+}
+.sheet {
+  --ground: var(--sheet);
+  --text: var(--navy);
+  --mark: #23305c;
+}
+.petrol {
+  --ground: var(--petrol);
+  --text: #eef7fa;
+  --mark: #ffe99c;
+}
+
+.bench {
+  --ground: var(--bench);
+  --text: var(--slate);
+  --mark: #93a1b2;
+}
+
+.hero {
+  height: 120svh;
+}
+.cards,
+.dinner,
+.maestro {
+  height: 260svh;
+}
+.end {
+  height: 100svh;
+}
+
+/*
+ * A note in the corner of the first screen. Scrolling turns it into the margin, like the notes around a printed map.
+ * Every section holds its own copy in its own colour and cuts it at its edges, so the ink changes letter by letter.
+ */
+.margin {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  clip-path: inset(0);
+  pointer-events: none;
+}
+.margin p {
+  position: fixed;
+  right: var(--edge);
+  bottom: var(--edge);
+  font-size: max(0.875rem, 0.8em);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(calc(var(--turn, 0) * (var(--edge) - 1em) / 2)) rotate(calc(var(--turn, 0) * 90deg));
+  transform-origin: 100% 100%;
+}
+
+nav {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  display: flex;
+  gap: 1.6rem;
+  font-weight: 700;
+}
+
+.text {
+  position: relative;
+  display: grid;
+  gap: 1.15rem;
+  justify-items: start;
+}
+
+.text p {
+  max-width: 24em;
+}
+.text small {
+  max-width: 29em;
+}
+
+.low {
+  align-self: flex-end;
+}
+.high {
+  align-self: flex-start;
+}
+.middle {
+  align-self: center;
+}
+.right,
+.side {
+  margin-left: auto;
+}
+.side {
+  align-self: center;
+}
+
+.hero .text {
+  max-width: none;
+}
+.map .text,
+.chart .text,
+.maestro .text,
+.end .text {
+  width: 100%;
+  max-width: none;
+  align-items: start;
+  column-gap: clamp(2rem, 4vw, 4rem);
+}
+.map .text,
+.end .text {
+  grid-template-columns: 1.1fr 1fr;
+  align-items: end;
+}
+.chart .text,
+.maestro .text {
+  grid-template-columns: 1.25fr 1fr 1fr;
+}
+.maestro .text > div,
+.end .text > div {
+  display: grid;
+  gap: 1.15rem;
+  justify-items: start;
+}
+.walk .text {
+  width: 100%;
+}
+.bits {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1.3fr 1.05fr 1.25fr;
+  gap: 0.4rem clamp(1.2rem, 2.4vw, 2.8rem);
+}
+/* Titles share one row and texts the next, also when a title takes two lines. */
+.bits > div {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+}
+.bits h3 {
+  align-self: end;
+  font-size: 1.12em;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+}
+.whole {
+  white-space: nowrap;
+}
+.cards .text {
+  width: 39vw;
+}
+.dinner .text {
+  width: 36vw;
+}
+.touch,
+.dots-only,
+.flat .lines {
+  display: none;
+}
+.flat .dots-only {
+  display: block;
+}
+@media (hover: none) {
+  .touch {
+    display: inline;
+  }
+  .mouse {
+    display: none;
+  }
+}
+
+.text button,
+.open {
+  padding: 0.55em 0.9em 0.6em;
+  border: 0;
+  border-radius: 5px;
+  color: var(--ground);
+  background: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.text button:hover,
+.open:hover {
+  color: var(--text);
+  background: #fff;
+}
+.petrol .open:hover {
+  color: var(--petrol);
+  background: var(--lamp);
+}
+.text button:active,
+.open:active {
+  transform: translateY(2px);
+}
+
+/* Words written on the drawing wait for the dots to arrive. */
+.axis,
+.bells,
+.agents {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.18s;
+  pointer-events: none;
+}
+:is(.bells, .agents) button {
+  pointer-events: auto;
+}
+.drawn :is(.axis, .bells, .agents),
+.bells:has(:focus-visible),
+.agents:has(:focus-visible) {
+  opacity: 1;
+}
+
+/* ---- Chart ---- */
+
+.axis span {
+  position: absolute;
+  translate: -50% 0;
+  font-weight: 800;
+}
+
+/* ---- MapCrafters ---- */
+
+.cards h2 {
+  font-size: 1.25em;
+  letter-spacing: 0;
+}
+
+.grid {
+  position: absolute;
+  display: grid;
+  grid-template: repeat(11, 1fr) / repeat(11, 1fr);
+}
+.grid button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.grid button:hover,
+.grid button:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--navy);
+  outline-offset: -1px;
+}
+.grid button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-weight: 650;
+}
+.score b {
+  font-size: 4.4rem;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Tutti da me ---- */
+
+.bells button {
+  position: absolute;
+  padding: 0 1em;
+  border: 0;
+  border-radius: 10px;
+  color: #dcebf0;
+  background: none;
+  font-size: clamp(1rem, 1.7vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bells button[aria-pressed='true'] {
+  color: #241a00;
+}
+.bells span {
+  display: block;
+  font-size: 0.8em;
+  font-weight: 560;
+}
+.bells button:hover {
+  outline: 3px solid var(--lamp);
+  outline-offset: 5px;
+}
+
+/* ---- Maestro ---- */
+
+.text button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.agents button {
+  position: absolute;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: help;
+}
+#job {
+  max-width: 17em;
+}
+.agents span {
+  position: absolute;
+  translate: -50% 0;
+  width: 9em;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.agents .over {
+  translate: -50% -100%;
+}
+
+/* ---- Narrow screens: dots above, words below ---- */
+
+@media (max-width: 52rem) {
+  body {
+    font-size: 1.16rem;
+    line-height: 1.32;
+  }
+  .frame .text {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: 1fr;
+    align-self: flex-end;
+    gap: 0.75rem;
+    margin: 0;
+  }
+  .score b {
+    font-size: 3rem;
+  }
+  .cards h2 {
+    font-size: 1.25rem;
+  }
+  small {
+    font-size: 1rem;
+  }
+  .agents span {
+    width: 4.9rem;
+    font-size: 0.95rem;
+  }
+  /* No margin to speak of: the note stays on the first screen, across from the links. */
+  .margin p {
+    position: absolute;
+    inset: var(--edge) auto auto var(--edge);
+    max-width: 9.5em;
+    line-height: 1.2;
+    white-space: normal;
+    transform: none;
+  }
+  .margin[aria-hidden] {
+    display: none;
+  }
+  .agents button,
+  #job {
+    display: none;
+  }
+  .bits {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .bits > div {
+    display: block;
+  }
+  .bits h3 {
+    margin-bottom: 0.1em;
+  }
+}
+
+/* A phone on its side: little height, so smaller words. */
+@media (max-height: 34rem) and (min-width: 40rem) {
+  body {
+    font-size: 1rem;
+  }
+  h1 {
+    font-size: 2.3rem;
+  }
+  h2,
+  h3 {
+    font-size: 1.9rem;
+  }
+  .text {
+    gap: 0.6rem;
+  }
+  .cards h2 {
+    font-size: 1.1rem;
+  }
+  .score b {
+    font-size: 2rem;
+  }
+  .maestro .text {
+    grid-template-columns: auto 1.7fr 1fr;
+  }
+  .maestro .text > div {
+    gap: 0.6rem;
+  }
+  .agents button,
+  #job {
+    display: none;
+  }
+  .agents span {
+    font-size: 0.95rem;
+  }
+}
