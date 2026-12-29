@@ -18,25 +18,10 @@ document.documentElement.classList.toggle('flat', painter.flat);
 const [low, high] = painter.flat ? [0.5, 2.6] : [0.55, 0.9];
 const sections = [...document.querySelectorAll('[data-scene]')];
 const quiet = [...document.querySelectorAll('[data-quiet] > :not(div), [data-quiet] > div > *, nav')];
+const note = $('.note');
 const inks = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--mark').trim()));
 const bright = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--text').trim()));
 const [HERO, MAP, CHART, HIKES, BUSES, MAESTRO, WALK, END] = sections.keys();
-
-// The note about AI, once for every ground it crosses. The last section says it in its own words.
-const notes = [$('.margin')];
-for (const section of sections.slice(1, END)) {
-  const copy = notes[0].cloneNode(true);
-  copy.ariaHidden = true;
-  section.append(copy);
-  notes.push(copy);
-}
-let turned = 0;
-function turnNote() {
-  const turn = still.matches ? Number(seen > 0.02) : ramp(0.005, 0.12, seen);
-  if (turn === turned) return;
-  turned = turn;
-  for (const note of notes) note.firstElementChild.style.setProperty('--turn', turn);
-}
 
 const surface = new Surface();
 const words = [relief('LUCA', FONT), relief('CIAO', FONT)];
@@ -272,10 +257,9 @@ function draw(onSurface) {
     return !box.height || box.bottom < -40 || box.top > view.tall + 40 ? [] : [{ left: box.left, right: box.left + element.inked, top: box.top, bottom: box.bottom }];
   });
 
-  if (view.narrow || seen < END - 0.1) {
-    const { left, right, top, bottom } = notes[0].firstElementChild.getBoundingClientRect();
-    boxes.unshift({ left, right, top, bottom, reach: 12 });
-  }
+  // The small print in the corner needs less room.
+  const { left, right, top, bottom } = note.getBoundingClientRect();
+  if (bottom > 0) boxes.unshift({ left, right, top, bottom, reach: 12 });
 
   const strength = Math.max(1 - ramp(MAP + 0.04, MAP + 0.42, seen), ramp(WALK - 0.6, WALK - 0.1, seen)) * clamp(age * 1.6);
   if (strength > 0) {
@@ -543,7 +527,6 @@ function step(seconds) {
   const gapToScroll = place - seen;
   seen = still.matches || Math.abs(gapToScroll) < 0.0004 ? place : seen + gapToScroll * (1 - Math.exp(-seconds * 11));
   let busy = seen !== place;
-  turnNote();
 
   edges = sections.map((section, i) => ({ top: tops[i] - window.scrollY, ink: inks[i], bright: bright[i] })).filter((edge) => edge.top < view.tall);
 

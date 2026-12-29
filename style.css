@@ -178,27 +178,14 @@ section {
   height: 100svh;
 }
 
-/*
- * A note in the corner of the first screen. Scrolling turns it into the margin, like the notes around a printed map.
- * Every section holds its own copy in its own colour and cuts it at its edges, so the ink changes letter by letter.
- */
-.margin {
+/* Small print, in the corner of the first screen. */
+.note {
   position: absolute;
-  z-index: 2;
-  inset: 0;
-  clip-path: inset(0);
-  pointer-events: none;
-}
-.margin p {
-  position: fixed;
   right: var(--edge);
   bottom: var(--edge);
-  font-size: max(0.875rem, 0.8em);
-  font-weight: 600;
+  font-size: 0.875rem;
   line-height: 1;
-  white-space: nowrap;
-  transform: translateX(calc(var(--turn, 0) * (var(--edge) - 1em) / 2)) rotate(calc(var(--turn, 0) * 90deg));
-  transform-origin: 100% 100%;
+  opacity: 0.7;
 }
 
 nav {
@@ -551,17 +538,9 @@ nav {
     width: 4.9rem;
     font-size: 0.95rem;
   }
-  /* No margin to speak of: the note stays on the first screen, across from the links. */
-  .margin p {
-    position: absolute;
-    inset: var(--edge) auto auto var(--edge);
-    max-width: 9.5em;
-    line-height: 1.2;
-    white-space: normal;
-    transform: none;
-  }
-  .margin[aria-hidden] {
-    display: none;
+  /* Across from the links. */
+  .note {
+    inset: calc(var(--edge) + 0.3em) auto auto var(--edge);
   }
   .agents button,
   #job {
