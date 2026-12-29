@@ -1,27 +1,11 @@
 // Arrangements of the same dots. Each scene fills x, y, r and color for every dot, in CSS pixels.
 import { COLS, ROWS } from './surface.js';
 
-const WHITE = rgb('#ffffff');
-const NAVY = rgb('#23305c');
-const LAMP = rgb('#ffe99c');
-const LAMP_HEART = rgb('#fff8d6');
-const LAMP_OFF = rgb('#2b6880');
-
 export function rgb(hex) {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
 }
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
-
-/** The same "random" numbers on every visit, so the drawing never changes. */
-function dice(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 class Scene {
   constructor(count) {
@@ -64,212 +48,253 @@ export class Chart extends Scene {
   }
 }
 
-// ---- MapCrafters: a sheet being read ----
-
-export const SIZE = 11;
-export const TERRAINS = ['empty', 'forest', 'village', 'farm', 'water', 'monster'];
-const TERRAIN_COLOR = {
-  empty: rgb('#aebbd0'),
-  forest: rgb('#2c7d4c'),
-  village: rgb('#b8402c'),
-  farm: rgb('#e0a93a'),
-  water: rgb('#2c72b8'),
-  monster: rgb('#70409c'),
-  mountain: rgb('#46201a'),
-  doubt: rgb('#ffd93b'),
-};
-// The symbols are the ones MapCrafters itself uses.
-const SYMBOLS = {
-  forest: 'M12 3a4.2 4.2 0 0 1 0 8.4A4.2 4.2 0 0 1 12 3Zm0 8.4V15M6.5 11a3.6 3.6 0 0 1 0 7.2 3.6 3.6 0 0 1 0-7.2Zm0 7.2V21m11-10a3.6 3.6 0 0 1 0 7.2 3.6 3.6 0 0 1 0-7.2Zm0 7.2V21',
-  village: 'M12 4 4 11.5h2.5V20h11v-8.5H20ZM10.300 20v-5h3.400v5',
-  farm: 'M4 9.500 9.500 4M4 15 15 4M4 20.500 20.500 4M9 21 20 10M14.500 21 20 15.500',
-  water: 'M3 7.500q2.250-3 4.500 0t4.500 0 4.500 0 4.500 0M3 12.500q2.250-3 4.500 0t4.500 0 4.500 0 4.500 0M3 17.500q2.250-3 4.500 0t4.500 0 4.500 0 4.500 0',
-  monster: 'M6.500 8.500 4.500 3.500 9.500 6.200a8 8 0 0 1 5 0l5-2.700-2 5a7.200 7.200 0 1 1-11 0ZM8.500 11.500l2.500 1.500M15.500 11.500 13 13M9 17q3-2 6 0',
-  mountain: 'M2.500 19 9 7.500 15.500 19M11.500 11.800 15 6l6.500 13',
-};
-const LETTER = { '.': 'empty', F: 'forest', V: 'village', A: 'farm', W: 'water', M: 'monster', T: 'mountain' };
-const SHEET = `
-FF.VVWWW.FF
-FFVTVVWW.F.
-.FFV.AAWTFF
-WWF.AAA.VVF
-WW.MA.AVV.F
-W.MM.T.V.W.
-F..MMA.FFWW
-FFAAA.VFFFW
-FFTA.VVVF.W
-.F..WWVT.MM
-FFF.WWW.AAM`.trim().split('\n').flatMap((row) => [...row].map((letter) => LETTER[letter]));
-
-const TILE = 5; // 5 × 5 dots make a square, the others draw its symbol.
-
-export class Cards extends Scene {
-  constructor(count) {
-    super(count);
-    this.each = Math.floor(count / (SIZE * SIZE));
-    this.terrain = [...SHEET];
-    this.doubt = new Set([10, 43, 51, 77, 111]);
-    this.read = -1;
-    this.beat = 0;
-    this.sampled = {};
-    for (const [terrain, path] of Object.entries(SYMBOLS)) this.sampled[terrain] = sample(path, this.each - TILE * TILE);
-  }
-  layout({ width, height, narrow, room }) {
-    const side = narrow ? Math.min(width - 32, room.cards - 36) : Math.min(height * 0.84, width * 0.5);
-    this.box = { x: narrow ? (width - side) / 2 : width * 0.045, y: narrow ? 20 : (height - side) / 2, side };
-    this.cell = side / SIZE;
-    for (let at = 0; at < SIZE * SIZE; at++) this.fill(at);
-    for (let i = this.each * SIZE * SIZE; i < this.count; i++) this.set(i, this.box.x, this.box.y, 0, NAVY);
-  }
-  /** Cells before `limit` have been read; the others are still pencil marks. */
-  readTo(limit) {
-    if (limit === this.read) return false;
-    const [from, to] = [Math.min(limit, this.read), Math.max(limit, this.read)];
-    this.read = limit;
-    for (let at = Math.max(0, from); at < Math.min(SIZE * SIZE, to + 1); at++) this.fill(at);
-    return true;
-  }
-  /** Settles a doubt, or moves to the next terrain. */
-  press(at) {
-    if (this.terrain[at] === 'mountain') return;
-    if (this.doubt.has(at)) this.doubt.delete(at);
-    else this.terrain[at] = TERRAINS[(TERRAINS.indexOf(this.terrain[at]) + 1) % TERRAINS.length];
-    this.fill(at);
-  }
-  /** Once the sheet is read, the squares it isn't sure about swell three times to ask for an answer. */
-  beckon(seconds) {
-    if (this.beat >= 3) return false;
-    this.beat = Math.min(3, this.beat + seconds * 0.8);
-    for (const at of this.doubt) this.fill(at);
-    return true;
-  }
-  /** One point for every forest on the edge of the map. */
-  points() {
-    return this.terrain.filter((terrain, at) => {
-      const row = Math.floor(at / SIZE), column = at % SIZE;
-      return at < this.read && !this.doubt.has(at) && terrain === 'forest' && (row % (SIZE - 1) === 0 || column % (SIZE - 1) === 0);
-    }).length;
-  }
-  first(at) {
-    // Columns first, so the crowd comes in from the left and leaves to the right.
-    return ((at % SIZE) * SIZE + Math.floor(at / SIZE)) * this.each;
-  }
-  fill(at) {
-    const { cell, box } = this;
-    const terrain = this.terrain[at];
-    const read = at < this.read;
-    const left = box.x + (at % SIZE) * cell;
-    const top = box.y + Math.floor(at / SIZE) * cell;
-    const first = this.first(at);
-    const symbol = this.sampled[terrain];
-    const roll = dice(at * 31 + 5);
-    const [lean, grow, dx, dy] = [(roll() - 0.5) * 0.3, 0.86 + roll() * 0.2, (roll() - 0.5) * 2.4, (roll() - 0.5) * 2.4];
-    const place = (i, [gx, gy], shake, r, color) => {
-      const [u, v] = [(gx - 12) * grow, (gy - 12) * grow];
-      const wobble = () => (roll() - 0.5) * shake;
-      const x = u * Math.cos(lean) - v * Math.sin(lean) + dx + 12 + wobble();
-      const y = u * Math.sin(lean) + v * Math.cos(lean) + dy + 12 + wobble();
-      this.set(i, left + (x / 24) * cell, top + (y / 24) * cell, r, color);
-    };
-
-    const doubt = this.doubt.has(at);
-    const tiles = TILE * TILE;
-    const color = doubt ? TERRAIN_COLOR.doubt : TERRAIN_COLOR[terrain];
-    const swell = doubt ? 1 + 0.32 * Math.max(0, Math.sin(this.beat * 2 * Math.PI)) : 1;
-    const gap = (cell * 0.95 * swell) / TILE;
-    const inset = (cell - gap * TILE) / 2;
-    for (let n = 0; n < tiles; n++) {
-      if (read) {
-        const x = left + inset + ((n % TILE) + 0.5) * gap;
-        const y = top + inset + (Math.floor(n / TILE) + 0.5) * gap;
-        this.set(first + n, x, y, gap * (terrain === 'empty' && !doubt ? 0.14 : 0.64), color);
-      } else {
-        // The printed grid: one side along the top, one on the right.
-        const along = (n / tiles) * 2;
-        const [x, y] = along < 1 ? [along, 0] : [1, along - 1];
-        this.set(first + n, left + x * cell, top + y * cell, cell * 0.014, NAVY);
-      }
-    }
-    const mark = read && !doubt ? WHITE : NAVY;
-    for (let n = tiles; n < this.each; n++) {
-      if (symbol) place(first + n, symbol[n - tiles], 0.9, cell * (read ? 0.036 : 0.028), mark);
-      else this.set(first + n, left + cell / 2, top + cell / 2, 0, mark);
-    }
-  }
+/** A colour along a scale, from 0 to 1. */
+function scale(colors, t) {
+  const at = clamp(t) * (colors.length - 1);
+  const k = Math.min(colors.length - 2, Math.floor(at));
+  return colors[k].map((value, c) => value + (colors[k + 1][c] - value) * (at - k));
 }
 
-function sample(path, count) {
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  line.setAttribute('d', path);
-  const length = line.getTotalLength();
-  return Array.from({ length: count }, (_, n) => {
-    const { x, y } = line.getPointAtLength(((n + 0.5) / count) * length);
-    return [x, y];
-  });
-}
+/** `size` dots from `first` on, from the left of the page to the right: neighbours travel together. */
+const fromLeft = (first, size) => Array.from({ length: size }, (_, n) => first + n).sort((a, b) => (a % COLS) - (b % COLS) || a - b);
 
-// ---- Tutti da me: doorbells that light up ----
+// ---- Escursioni: mountains in black and white, in colour where there has been a hike ----
 
-export const GUESTS = [
-  { name: 'Luca', brings: 'the table' },
-  { name: 'Giulia', brings: 'lasagne' },
-  { name: 'Marta and Teo', brings: 'red wine' },
-  { name: 'Nina', brings: 'bread' },
-  { name: 'Paolo', brings: 'plates and glasses' },
-  { name: 'Sara', brings: 'dessert' },
-  { name: 'Ahmed', brings: 'ice' },
-  { name: 'Elena', brings: 'olives' },
+export const SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+const ALWAYS = -1;
+const INK = rgb('#1d2127');
+/** From the plain to the peaks, season by season and then all year, as on Escursioni. */
+const GROUND = [
+  ['#9cc0d8', '#b2d3e6', '#cbe4f0', '#dcebf5', '#eef0fa'],
+  ['#74b97f', '#97cb68', '#c0da78', '#e0df8e', '#e8cda2'],
+  ['#97b95f', '#c6c95a', '#ecce66', '#f1c86f', '#eab67c'],
+  ['#c5bd74', '#dfb56a', '#e6b172', '#e3a67b', '#dda091'],
+  ['#6cb299', '#8dc28a', '#c0d38e', '#ead38e', '#e8b48c'],
+].map((row) => row.map(rgb));
+const TREAD = ['#f13321', '#cc0933', '#850445', '#3d0340'].map(rgb);
+/** Names on the map, in dots from the top left corner. The ones on the `left` end there, to keep off the trail. */
+export const LANDMARKS = [
+  { name: 'Bologna', at: [80.5, 4.2] },
+  { name: 'Monte Cimone', at: [14.5, 47], left: true },
+  { name: 'Via degli Dei', at: [70, 64], left: true },
+  { name: 'Florence', at: [72, 105] },
 ];
 
-export class Dinner extends Scene {
-  constructor(count) {
-    super(count);
-    this.each = Math.floor(count / GUESTS.length);
-    this.lit = GUESTS.map(() => false);
+export class Hikes extends Scene {
+  season = ALWAYS;
+  when = 0; // How many hikes have been made so far.
+  read({ columns, rows, shade, height, months, seasons, trail }) {
+    const digits = (text) => Float32Array.from(text, (letter) => parseInt(letter, 36) / 35);
+    Object.assign(this, { columns, rows, months, seasons, shade: digits(shade), height: digits(height) });
+    this.near = new Float32Array(shade.length);
+    this.trail = Array.from({ length: trail.length / 5 }, (_, n) => {
+      const [column, row, hike, times, seasons] = trail.slice(n * 5, n * 5 + 5);
+      return { column: column / 20, row: row / 20, hike, times, seasons };
+    });
+    // The dots of a hike appear one after the other, in the order they were walked.
+    months.forEach((_, hike) => this.trail.filter((dot) => dot.hike === hike).forEach((dot, n, list) => (dot.since = hike + n / list.length)));
+    // Trails go last, so they are drawn over the ground.
+    const cells = [...this.shade.keys()].sort((a, b) => (a % columns) - (b % columns));
+    fromLeft(0, cells.length).forEach((i, n) => (cells[n] = [cells[n], i]));
+    this.cells = cells;
+    const dots = this.trail.toSorted((a, b) => a.column - b.column);
+    fromLeft(this.count - dots.length, dots.length).forEach((i, n) => (dots[n].i = i));
   }
   layout({ width, height, narrow, room }) {
-    const columns = 2;
-    const rows = GUESTS.length / columns;
-    const box = narrow
-      ? { x: 16, y: 20, width: width - 32, height: room.dinner - 40 }
-      : { x: width * 0.45, y: height * 0.1, width: width * 0.51, height: height * 0.8 };
-    const gutter = narrow ? 12 : height * 0.03;
-    const wide = (box.width - gutter) / columns;
-    const tall = (box.height - gutter * (rows - 1)) / rows;
-    this.plates = GUESTS.map((_, k) => ({
-      x: box.x + Math.floor(k / rows) * (wide + gutter),
-      y: box.y + (k % rows) * (tall + gutter),
-      width: wide,
-      height: tall,
-    }));
-    const across = Math.ceil(Math.sqrt((this.each * wide) / tall));
-    const down = Math.floor(this.each / across);
-    this.grid = { across, down, gapX: wide / across, gapY: tall / down };
-    GUESTS.forEach((_, k) => this.fill(k));
-    for (let i = this.each * GUESTS.length; i < this.count; i++) this.set(i, box.x, box.y, 0, LAMP_OFF);
+    if (!this.trail) return;
+    const { columns, rows } = this;
+    // As tall as the screen; on a squarer one the west is cut away. On a phone, all of it, above the words.
+    const gap = narrow ? Math.min(width / columns, (room.hikes - 12) / rows) : height / rows;
+    this.gap = gap;
+    this.left = narrow ? (width - gap * columns) / 2 : Math.min(0, width * 0.54 - gap * columns);
+    for (const [cell, i] of this.cells) {
+      this.x[i] = this.left + ((cell % columns) + 0.5) * gap;
+      this.y[i] = (Math.floor(cell / columns) + 0.5) * gap;
+    }
+    for (const { i, column, row } of this.trail) [this.x[i], this.y[i]] = this.spot([column, row]);
+    this.paint();
   }
-  light(k, on) {
-    if (this.lit[k] === on) return false;
-    this.lit[k] = on;
-    this.fill(k);
+  spot([column, row]) {
+    return [this.left + column * this.gap, row * this.gap];
+  }
+  during(season) {
+    return this.seasons.filter((one) => one === season).length;
+  }
+  get total() {
+    return this.months?.length ?? 0;
+  }
+  choose(season) {
+    this.season = season;
+    this.when = this.total + 9;
+    this.paint();
+  }
+  /** Time goes by, one hike after the other. A little longer than the last one, for its dots to settle. */
+  tick(seconds, still) {
+    if (!this.trail || this.when >= this.total + 9) return false;
+    this.when = still ? this.total + 9 : this.when + seconds * 11;
+    this.paint();
     return true;
   }
-  fill(k) {
-    const { across, down, gapX, gapY } = this.grid;
-    const plate = this.plates[k];
-    const gap = Math.max(gapX, gapY);
-    for (let n = 0; n < this.each; n++) {
-      const spot = n % (across * down);
-      const [column, row] = [spot % across, Math.floor(spot / across)];
-      const u = ((column + 0.5) / across) * 2 - 1;
-      const v = ((row + 0.5) / down) * 2 - 1;
-      // A bulb behind plastic: full in the middle, thinning towards the rim.
-      const glow = 1 - clamp((Math.abs(u) ** 3 + Math.abs(v) ** 3) ** (1 / 3));
-      const r = this.lit[k] ? gap * (0.3 + 0.52 * clamp(glow * 2.6)) : gap * 0.36;
-      const warm = clamp((glow - 0.12) * 2.2);
-      const color = this.lit[k] ? LAMP.map((c, at) => c + (LAMP_HEART[at] - c) * warm) : LAMP_OFF;
-      this.set(k * this.each + n, plate.x + (column + 0.5) * gapX, plate.y + (row + 0.5) * gapY, r, color);
+  paint() {
+    const { near, gap, columns, rows, season, when } = this;
+    near.fill(0);
+    for (const { i, column, row, since, times, seasons } of this.trail) {
+      const shown = season === ALWAYS ? since <= when : (seasons >> season) & 1;
+      const fresh = season === ALWAYS ? Math.exp((since - when) / 1.6) : 0;
+      this.r[i] = shown ? Math.max(1.15, gap * 0.25) * (1 + times * 0.05 + fresh * 1.3) : 0;
+      this.color.set(scale(TREAD, (times - 1) / 6), i * 3);
+      if (!shown) continue;
+      for (let r = Math.max(0, Math.floor(row - 2.5)); r <= Math.min(rows - 1, row + 2.5); r++) {
+        for (let c = Math.max(0, Math.floor(column - 2.5)); c <= Math.min(columns - 1, column + 2.5); c++) {
+          const cell = r * columns + c;
+          near[cell] = Math.max(near[cell], clamp((2.7 - Math.hypot(c + 0.5 - column, r + 0.5 - row)) / 1.4));
+        }
+      }
     }
+    const palette = GROUND.at(season);
+    for (const [cell, i] of this.cells) {
+      const dark = this.shade[cell], here = near[cell];
+      const color = here ? scale(palette, this.height[cell] * 1.15).map((value, c) => INK[c] + (value * (1 - dark * 0.62) - INK[c]) * here) : INK;
+      // The sheet has no border: it thins out where the words begin.
+      const edge = clamp((columns - (cell % columns)) / 5);
+      this.r[i] = (gap * (0.06 + 0.56 * dark ** 0.8) * (1 - here) + gap * 0.6 * here) * edge;
+      this.color.set(color, i * 3);
+    }
+  }
+}
+
+// ---- Eccolo: how far the buses of Bologna take you, minute by minute ----
+
+const NIGHT = rgb('#4b579f');
+const MINUTES = ['#fff6c2', '#ffc94f', '#ff8a4c', '#ee5a86', '#b268dc'].map(rgb);
+export const PLACES = [
+  { name: 'Piazza Maggiore', stop: 'Piazza Maggiore' },
+  { name: 'Central station', stop: 'Stazione Centrale', from: 'the central station' },
+  { name: 'Airport', stop: 'Aeroporto', from: 'the airport' },
+  { name: 'Corticella', stop: 'Corticella' },
+  { name: 'San Lazzaro', stop: 'San Lazzaro Municipio' },
+  { name: 'Casalecchio', stop: 'Casalecchio Marconi' },
+  { name: 'San Luca', stop: 'Basilica di San Luca' },
+];
+const sums = (list) => list.map(((sum) => (step) => (sum += step))(0));
+
+export class Buses extends Scene {
+  clock = 0;
+  from = -1;
+  read({ side, walk, last, x, y, name, names, buses, roads }) {
+    Object.assign(this, { side, last, walk });
+    const [across, down] = [sums(x), y];
+    this.stops = across.map((column, n) => ({ x: column, y: down[n], name: names[name[n]], minutes: Infinity }));
+    // Every bus going from one stop to the next, in order of departure.
+    this.hops = [];
+    let bus = 0;
+    for (const [route, ...runs] of buses) {
+      for (const run of runs) {
+        const times = sums(run);
+        for (let n = 1; n < route.length; n++) this.hops.push({ from: route[n - 1], to: route[n], leaves: times[n - 1] * 10, arrives: times[n] * 10, bus });
+        bus++;
+      }
+    }
+    this.hops.sort((a, b) => a.leaves - b.leaves);
+    this.buses = bus;
+    this.roads = roads.flatMap(([a, b, ...dots]) => {
+      let [dx, dy] = [across[a], down[a]];
+      return Array.from({ length: dots.length / 3 }, (_, n) => ({ a: this.stops[a], b: this.stops[b], along: dots[n * 3] / 100, x: (dx += dots[n * 3 + 1]), y: (dy += dots[n * 3 + 2]) }));
+    });
+    // Stops go last, so they are drawn over the roads.
+    const assign = (dots, first) => fromLeft(first, dots.length).forEach((i, n) => (dots[n].i = i));
+    assign(this.roads.toSorted((a, b) => a.x - b.x), 0);
+    assign(this.stops, this.count - this.stops.length);
+  }
+  layout({ width, height, narrow, room }) {
+    if (!this.stops) return;
+    const left = narrow ? 0 : width * 0.42, tall = narrow ? room.buses : height;
+    const side = Math.max(width - left, tall);
+    this.box = { left, top: 0, width: width - left, height: tall };
+    this.zoom = side / this.side;
+    this.corner = [(left + width - side) / 2, (tall - side) / 2];
+    this.fade = narrow ? 0 : width * 0.05;
+    for (const dot of [...this.roads, ...this.stops]) [this.x[dot.i], this.y[dot.i]] = this.spot(dot);
+    this.paint();
+  }
+  spot({ x, y }) {
+    return [this.corner[0] + x * this.zoom, this.corner[1] + y * this.zoom];
+  }
+  /** The closest stop to a point, among those on the screen. */
+  nearest(px, py) {
+    const { left, width, height } = this.box;
+    let best = -1, least = Infinity;
+    this.stops.forEach(({ i }, n) => {
+      const [x, y] = [this.x[i], this.y[i]], away = Math.hypot(x - px, y - py);
+      if (away < least && x > left + this.fade / 2 && x < left + width - 8 && y > 8 && y < height - 8) [best, least] = [n, away];
+    });
+    return best;
+  }
+  named(name) {
+    return this.stops.findIndex((stop) => stop.name === name);
+  }
+  leave(stop, name = this.stops[stop].name) {
+    this.from = stop;
+    this.start = name;
+    this.clock = 0;
+    this.reach(stop);
+    this.reached = this.stops.map(({ minutes }) => minutes).sort((a, b) => a - b);
+  }
+  /**
+   * The earliest you can be at every stop, by bus and on foot. The method is the Connection Scan Algorithm, the
+   * same as in Eccolo: read every hop once, in order of departure; if you can be aboard, you can be at the next stop.
+   */
+  reach(source) {
+    const { stops, walk } = this;
+    const [arrive, board, ride] = [0, 1, 2].map(() => new Float32Array(stops.length).fill(Infinity));
+    const aboard = new Uint8Array(this.buses);
+    const onFoot = (from, time, change) => {
+      const a = stops[from];
+      stops.forEach((b, to) => {
+        const metres = Math.hypot(a.x - b.x, a.y - b.y) * 10;
+        if (metres > walk.farthest) return;
+        const there = time + (metres * walk.detour) / walk.speed;
+        arrive[to] = Math.min(arrive[to], there);
+        board[to] = Math.min(board[to], there + change);
+      });
+    };
+    onFoot(source, 0, 0);
+    for (const { from, to, leaves, arrives, bus } of this.hops) {
+      if (!aboard[bus] && board[from] > leaves) continue;
+      aboard[bus] = 1;
+      if (arrives >= ride[to]) continue;
+      ride[to] = arrives;
+      onFoot(to, arrives, walk.change);
+    }
+    stops.forEach((stop, n) => (stop.minutes = arrive[n] / 60));
+  }
+  /** How many stops the light has got to. */
+  get lit() {
+    return this.reached.findLastIndex((minutes) => minutes <= Math.min(this.clock, this.last)) + 1;
+  }
+  get ink() {
+    return scale(MINUTES, this.clock / this.last);
+  }
+  tick(seconds, still) {
+    if (this.from < 0 || this.clock >= this.last + 9) return false;
+    this.clock = still ? this.last + 9 : this.clock + seconds * 9;
+    this.paint();
+    return true;
+  }
+  paint() {
+    const { clock, last, box } = this;
+    const light = (dot, minutes, dim, full) => {
+      const lit = minutes <= Math.min(clock, last);
+      // The front of the light is brighter, and settles as it moves on.
+      const glow = lit ? Math.exp((minutes - clock) / 1.5) : 0;
+      const edge = this.fade ? clamp((this.x[dot.i] - box.left) / this.fade) : 1;
+      this.r[dot.i] = (lit ? full * (1.1 - (minutes / last) * 0.3 + glow * 0.9) : dim) * edge;
+      this.color.set(lit ? scale(MINUTES, minutes / last) : NIGHT, dot.i * 3);
+    };
+    const unit = clamp(this.zoom * 2.6, 0.9, 2.5);
+    for (const dot of this.roads) light(dot, dot.a.minutes + (dot.b.minutes - dot.a.minutes) * dot.along || Infinity, unit * 0.55, unit);
+    for (const stop of this.stops) light(stop, stop.minutes, unit * 0.95, unit * 1.55);
+    if (this.from >= 0) this.r[this.stops[this.from].i] = unit * 3.6;
   }
 }
 

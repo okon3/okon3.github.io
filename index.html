@@ -68,32 +68,38 @@
         </div>
       </section>
 
-      <section class="sheet cards" data-scene="cards" id="projects">
+      <section class="snow hikes" data-scene="hikes" data-map="waiting" id="projects">
         <div class="frame">
-          <div class="grid" role="group" aria-label="Example map, 11 by 11 squares. Move with the arrow keys."></div>
+          <div class="landmarks" aria-hidden="true"></div>
           <div class="text side" data-quiet>
             <h2>Projects</h2>
-            <h3>MapCrafters</h3>
-            <p>In the board game Cartographers everyone draws a map, then someone has to count the points. MapCrafters reads a photo of the sheet and counts them.</p>
-            <p class="js">Yellow squares are the ones it isn’t sure about, so it asks. Click one to confirm it, click again to change it.</p>
-            <p class="score js" aria-live="polite"><b id="points">0</b> <span>points for forests on the edge</span></p>
-            <a class="open" href="https://map-crafters.web.app">Open MapCrafters</a>
-            <small>In Italian</small>
+            <h3>Escursioni</h3>
+            <p>It means “hikes”: all of mine, on one map. The world is black and white, and takes colour only where I’ve walked. The more I go back to a trail, the darker it gets.</p>
+            <p class="score js" aria-live="polite"><b id="hikes">0</b> <span id="when">outings in the Apennines</span></p>
+            <div class="seasons js" role="group" aria-label="Season">
+              <button type="button" aria-pressed="true">All year</button>
+              <button type="button" aria-pressed="false">Winter</button>
+              <button type="button" aria-pressed="false">Spring</button>
+              <button type="button" aria-pressed="false">Summer</button>
+              <button type="button" aria-pressed="false">Autumn</button>
+            </div>
+            <a class="open" href="https://okon3.github.io/escursioni/">Open Escursioni</a>
+            <small>In Italian. Terrain: <a href="https://github.com/okon3/okon3.github.io/blob/master/data/README.md">Copernicus DEM</a></small>
           </div>
         </div>
       </section>
 
-      <section class="petrol dinner" data-scene="dinner">
+      <section class="midnight buses" data-scene="buses" data-map="waiting">
         <div class="frame">
           <div class="text middle" data-quiet>
-            <h3>Tutti da me</h3>
-            <p>It means “everyone at my place”. You’re having people over: send them one link, and they say if they’re coming and what they’ll bring. Nobody needs an account.</p>
-            <p class="js">Ring a bell to see who answers.</p>
-            <p class="score js" aria-live="polite"><b id="coming">0</b> <span id="missing">coming</span></p>
-            <a class="open" href="https://tuttidame.web.app">Open Tutti da me</a>
-            <small>In English, Italian, French, Spanish and German</small>
+            <h3>Eccolo</h3>
+            <p>It means “here it comes”. You say where you’re going in Bologna or Ferrara, and it tells you which bus to take, where to change and when you’ll be there.</p>
+            <p class="js"><span class="mouse">Click</span><span class="touch">Tap</span> anywhere on the map to leave from there, at half past eight on a school day. The light gets to each stop when you would.</p>
+            <p class="score js" aria-live="polite"><b id="minutes">0</b> <span id="reached">minutes from Piazza Maggiore</span></p>
+            <a class="open" href="https://eccolo.web.app">Open Eccolo</a>
+            <small>In Italian. Timetables: <a href="https://github.com/okon3/okon3.github.io/blob/master/data/README.md">TPER open data</a></small>
           </div>
-          <div class="bells"></div>
+          <div class="city js"><p class="stop" aria-hidden="true" hidden><span></span></p></div>
         </div>
       </section>
 
@@ -137,10 +143,6 @@
               <div>
                 <h3>Home servers</h3>
                 <p>At home I run my own servers, and Home Assistant runs the house.</p>
-              </div>
-              <div>
-                <h3>Software for myself</h3>
-                <p>Recippy plans my meals and writes the shopping list. Pocket Factory is a game for a <span class="whole">pocket-sized</span> computer.</p>
               </div>
             </div>
           </div>

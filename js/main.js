@@ -1,5 +1,5 @@
 import { DOT, makePainter } from './paint.js';
-import { AGENTS, Cards, Chart, Dinner, GUESTS, Maestro, SIZE, TASKS, rgb } from './scenes.js';
+import { AGENTS, Buses, Chart, Hikes, LANDMARKS, Maestro, PLACES, SEASONS, TASKS, rgb } from './scenes.js';
 import { COLS, COUNT, Surface, mix, relief, triangles } from './surface.js';
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
@@ -20,7 +20,7 @@ const sections = [...document.querySelectorAll('[data-scene]')];
 const quiet = [...document.querySelectorAll('[data-quiet] > :not(div), [data-quiet] > div > *, nav')];
 const inks = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--mark').trim()));
 const bright = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--text').trim()));
-const [HERO, MAP, CHART, CARDS, DINNER, MAESTRO, WALK, END] = sections.keys();
+const [HERO, MAP, CHART, HIKES, BUSES, MAESTRO, WALK, END] = sections.keys();
 
 // The note about AI, once for every ground it crosses. The last section says it in its own words.
 const notes = [$('.margin')];
@@ -42,8 +42,8 @@ const surface = new Surface();
 const words = [relief('LUCA', FONT), relief('CIAO', FONT)];
 surface.word = words[0].heights;
 
-const chart = new Chart(COUNT), cards = new Cards(COUNT), dinner = new Dinner(COUNT), maestro = new Maestro(COUNT);
-const scenes = { [CHART]: chart, [CARDS]: cards, [DINNER]: dinner, [MAESTRO]: maestro };
+const chart = new Chart(COUNT), hikes = new Hikes(COUNT), buses = new Buses(COUNT), maestro = new Maestro(COUNT);
+const scenes = { [CHART]: chart, [HIKES]: hikes, [BUSES]: buses, [MAESTRO]: maestro };
 const isSurface = (at) => at === HERO || at === MAP || at === WALK || at === END;
 
 // Where each dot is, how fast it moves, and where it is going.
@@ -93,7 +93,7 @@ function aimCameras({ width, height, narrow, room }) {
 function measure() {
   const frame = sections[0].querySelector('.frame');
   const [width, height, tall] = [frame.clientWidth, frame.clientHeight, canvas.clientHeight];
-  holdDinner();
+  for (const keep of holds) keep();
   tops = sections.map((section) => section.offsetTop);
   // How much each frame leaves free above its words.
   const room = Object.fromEntries(
@@ -109,10 +109,9 @@ function measure() {
     painter.resize(width, tall);
     aimCameras(view);
     chart.layout(view, cameras[MAP]);
-    for (const scene of [cards, dinner, maestro]) scene.layout(view);
+    for (const scene of [hikes, buses, maestro]) scene.layout(view);
     drawAxis();
-    placeCells();
-    placeBells();
+    placeNames();
     nameAgents();
   }
   for (const element of quiet) element.inked = inkedWidth(element);
@@ -261,7 +260,7 @@ function hush(px, py) {
     const dx = Math.max(box.left - px, px - box.right, 0);
     const dy = Math.max(box.top - py, py - box.bottom, 0);
     const reach = box.reach ?? 32;
-    if (dx < reach && dy < reach) least = Math.min(least, clamp(Math.hypot(dx, dy) / reach));
+    if (dx < reach && dy < reach) least = Math.min(least, 1 - (1 - clamp(Math.hypot(dx, dy) / reach)) * (box.shown ?? 1));
   }
   return least;
 }
@@ -284,6 +283,14 @@ function draw(onSurface) {
     painter.surface(corners, { strength, levels: 9, weight: view.narrow ? 0.9 : 1.15, edge: border.top, above: inkAt(0), below: border.ink, boxes, phase, trace: { ...trace, above: groundAt(0).bright, below: border.bright } });
   }
 
+  for (const layer of [$('.landmarks'), city]) {
+    if (!layer.shown) continue;
+    for (const word of layer.words) {
+      const { left, right, top, bottom } = word.getBoundingClientRect();
+      if (right > left && !word.style.visibility) boxes.push({ left, right, top, bottom, reach: 9, shown: layer.shown });
+    }
+  }
+
   let n = 0;
   for (let i = 0; i < COUNT; i++) {
     if (x[i] < -30 || y[i] < -30 || x[i] > view.width + 30 || y[i] > view.tall + 30) continue;
@@ -304,44 +311,6 @@ function draw(onSurface) {
 
 // ---- Projects you can touch ----
 
-const grid = $('.grid');
-const cells = Array.from({ length: SIZE * SIZE }, (_, cell) => {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.tabIndex = cell ? -1 : 0;
-  button.addEventListener('click', () => {
-    if (cards.terrain[cell] === 'mountain') return;
-    reading = Math.max(reading, cell + 1);
-    cards.readTo(Math.floor(reading));
-    cards.press(cell);
-    burst(cards.first(cell), cards.each, 260);
-    tellCell(cell);
-    tellPoints();
-  });
-  return button;
-});
-grid.append(...cells);
-grid.addEventListener('keydown', (event) => {
-  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -SIZE, ArrowDown: SIZE }[event.key];
-  const now = cells.indexOf(document.activeElement);
-  if (!step || !cells[now + step]) return;
-  event.preventDefault();
-  cells[now].tabIndex = -1;
-  cells[now + step].tabIndex = 0;
-  cells[now + step].focus();
-});
-
-let reading = 0;
-function tellCell(cell) {
-  const { terrain, doubt } = cards;
-  const name = `${'ABCDEFGHIJK'[Math.floor(cell / SIZE)]}${(cell % SIZE) + 1}`;
-  cells[cell].setAttribute('aria-label', `${name}, ${terrain[cell]}${doubt.has(cell) ? ', not sure' : ''}`);
-  cells[cell].setAttribute('aria-disabled', terrain[cell] === 'mountain');
-}
-cells.forEach((_, cell) => tellCell(cell));
-function tellPoints() {
-  say('#points', cards.points());
-}
 /** Writes a value, and measures its line again so the dots keep off it. */
 function say(selector, value) {
   const element = $(selector);
@@ -350,49 +319,151 @@ function say(selector, value) {
   const line = element.closest('p');
   line.inked = inkedWidth(line);
 }
-function placeCells() {
-  const { x: left, y: top, side } = cards.box;
-  Object.assign(grid.style, { left: `${left}px`, top: `${top}px`, width: `${side}px`, height: `${side}px` });
+/** Some lines change while you read. They keep the space of the longest one, so the words around them never move. */
+const holds = [];
+function hold(line, ...longest) {
+  const parts = [...line.children];
+  holds.push(() => {
+    const now = parts.map((part) => part.textContent);
+    line.style.minHeight = '';
+    parts.forEach((part, k) => (part.textContent = longest[k]));
+    line.style.minHeight = `${line.offsetHeight}px`;
+    parts.forEach((part, k) => (part.textContent = now[k]));
+  });
 }
 
-const answered = {};
-const bells = GUESTS.map((guest, k) => {
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const month = (date) => `${MONTHS[date.slice(5) - 1]} ${date.slice(0, 4)}`;
+const landmarks = LANDMARKS.map(({ name, left = false }) => {
+  const span = document.createElement('span');
+  span.textContent = name;
+  span.classList.toggle('left', left);
+  return span;
+});
+$('.landmarks').append(...landmarks);
+$('.landmarks').words = landmarks;
+const seasons = [...document.querySelectorAll('.seasons button')];
+seasons.forEach((button, k) =>
+  button.addEventListener('click', () => {
+    if (!hikes.trail) return;
+    hikes.choose(k - 1);
+    tellHikes();
+    awake = true;
+  }),
+);
+hold($('.hikes .score'), '86', 'outings in the Apennines by September 2026');
+function tellHikes() {
+  const { months, total, season, when } = hikes;
+  seasons.forEach((button, k) => button.setAttribute('aria-pressed', k - 1 === season));
+  const done = Math.min(total, Math.floor(when));
+  if (season >= 0) {
+    say('#hikes', hikes.during(season));
+    say('#when', `outings in the Apennines, in ${SEASONS[season]}`);
+  } else {
+    say('#hikes', done);
+    say('#when', `outings in the Apennines ${done === total ? 'since' : 'by'} ${month(months[done === total ? 0 : Math.max(0, done - 1)])}`);
+  }
+  $('#hikes').parentElement.ariaBusy = season < 0 && done < total;
+}
+
+const city = $('.city'), stop = $('.stop');
+const places = PLACES.map(({ name }) => {
   const button = document.createElement('button');
   button.type = 'button';
-  button.setAttribute('aria-pressed', false);
-  button.append(guest.name, document.createElement('span'));
-  button.addEventListener('click', () => {
-    answered[k] = !dinner.lit[k];
-    ring(k, answered[k]);
-  });
+  button.textContent = name;
   return button;
 });
-$('.bells').append(...bells);
-function ring(k, on) {
-  if (!dinner.light(k, on)) return;
-  bells[k].setAttribute('aria-pressed', on);
-  bells[k].lastChild.textContent = on ? GUESTS[k].brings : '';
-  burst(k * dinner.each, dinner.each, on ? 200 : 60);
-  tellDinner();
+city.append(...places);
+city.words = places;
+function leaveFrom(at, name) {
+  buses.leave(at, name);
+  tellBuses();
+  awake = true;
 }
-const needed = (missing) => (missing.length ? `coming. Still needed: ${missing.map((guest) => guest.brings).join(', ')}` : 'coming, and nothing is missing');
-function tellDinner() {
-  say('#coming', GUESTS.reduce((sum, guest, k) => sum + (dinner.lit[k] ? guest.name.split(' and ').length : 0), 0));
-  say('#missing', needed(GUESTS.filter((_, k) => !dinner.lit[k])));
+city.addEventListener('click', (event) => {
+  if (!buses.stops) return;
+  const place = places.indexOf(event.target);
+  const { left, top } = city.getBoundingClientRect();
+  if (place >= 0) leaveFrom(buses.named(PLACES[place].stop), PLACES[place].from ?? PLACES[place].name);
+  else leaveFrom(buses.nearest(event.clientX - left + buses.box.left, event.clientY - top + buses.box.top));
+});
+// Pointing at the map tells the name of the closest stop, and how long it takes to get there.
+let pointed = -1;
+function tellStop() {
+  stop.hidden = pointed < 0;
+  if (pointed < 0) return;
+  const { i, name, minutes } = buses.stops[pointed], { clock, last } = buses;
+  const [left, top] = [buses.x[i] - buses.box.left, buses.y[i] - buses.box.top];
+  Object.assign(stop.style, { left: `${left}px`, top: `${top}px` });
+  stop.classList.toggle('flip', left > buses.box.width * 0.6);
+  stop.classList.toggle('under', top < 60);
+  const far = minutes > last;
+  const known = pointed !== buses.from && clock >= (far ? last : minutes);
+  stop.firstChild.textContent = known ? `${name}, ${far ? `more than ${last}` : Math.max(1, Math.round(minutes))} min` : name;
 }
-tellDinner();
-/** The list gets shorter as guests answer. Its space stays, so the words above never move. */
-function holdDinner() {
-  const list = $('#missing'), box = list.parentElement, now = list.textContent;
-  box.style.minHeight = '';
-  list.textContent = needed(GUESTS);
-  box.style.minHeight = `${box.offsetHeight}px`;
-  list.textContent = now;
+city.addEventListener('pointermove', (event) => {
+  if (!buses.stops || event.pointerType === 'touch') return;
+  const { left, top } = city.getBoundingClientRect();
+  pointed = places.includes(event.target) ? -1 : buses.nearest(event.clientX - left + buses.box.left, event.clientY - top + buses.box.top);
+  tellStop();
+});
+city.addEventListener('pointerleave', () => {
+  pointed = -1;
+  tellStop();
+});
+hold($('.buses .score'), '45', 'minutes from Porta San Vitale (Via Massarenti), 1,161 stops reached');
+function tellBuses() {
+  const { clock, last, start } = buses;
+  const minutes = Math.min(last, Math.floor(clock)), reached = Math.max(1, buses.lit);
+  say('#minutes', minutes);
+  $('#minutes').style.color = `rgb(${buses.ink.map((value) => Math.round(value * 255))})`;
+  say('#reached', `${minutes === 1 ? 'minute' : 'minutes'} from ${start}, ${reached.toLocaleString('en')} ${reached === 1 ? 'stop' : 'stops'} reached`);
+  $('#minutes').parentElement.ariaBusy = minutes < last;
+  tellStop();
 }
-function placeBells() {
-  dinner.plates.forEach((plate, k) =>
-    Object.assign(bells[k].style, { left: `${plate.x}px`, top: `${plate.y}px`, width: `${plate.width}px`, height: `${plate.height}px` }),
-  );
+
+/** The words on the two maps. */
+function placeNames() {
+  if (hikes.trail) {
+    LANDMARKS.forEach(({ at, left: ends }, k) => {
+      const [left, top] = hikes.spot(at);
+      Object.assign(landmarks[k].style, { left: `${ends ? Math.max(left, landmarks[k].offsetWidth + 10) : left}px`, top: `${top}px` });
+    });
+  }
+  if (!buses.stops) return;
+  const { left, top, width, height } = buses.box;
+  Object.assign(city.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  // Only the names that fit whole, and away from each other.
+  const taken = [];
+  PLACES.forEach(({ stop }, k) => {
+    const { i } = buses.stops[buses.named(stop)];
+    const [x, y] = [buses.x[i] - left, buses.y[i] - top];
+    Object.assign(places[k].style, { left: `${x}px`, top: `${y}px` });
+    const half = places[k].offsetWidth / 2, edge = half + (view.narrow ? 4 : 30);
+    const close = taken.some((other) => Math.abs(other.x - x) < other.half + half + 6 && Math.abs(other.y - y) < places[k].offsetHeight + 6);
+    const fits = x > edge && x < width - edge && y > 4 && y < height - 44 && !close;
+    places[k].style.visibility = fits ? '' : 'hidden';
+    if (fits && half) taken.push({ x, y, half });
+  });
+}
+
+// The two maps are data, and arrive after the page. Should one be missing, its words are still there.
+for (const [scene, name] of [[hikes, 'hikes'], [buses, 'buses']]) {
+  const section = $(`.${name}`);
+  fetch(`data/${name}.json`, { priority: 'low' })
+    .then((response) => response.json())
+    .then((data) => {
+      scene.read(data);
+      delete section.dataset.map;
+      scene.layout(view);
+      placeNames();
+      awake = true;
+    })
+    .catch((error) => {
+      console.error(`The map of the ${name} is missing.`, error);
+      section.dataset.map = 'missing';
+      measure();
+    });
 }
 
 const giveTask = $('#task');
@@ -451,24 +522,6 @@ function nameAgents() {
   );
 }
 
-/** Kicks a run of dots away from their own centre; their springs bring them back. */
-function burst(first, size, force) {
-  if (still.matches) return;
-  let cx = 0, cy = 0;
-  for (let i = first; i < first + size; i++) {
-    cx += x[i] / size;
-    cy += y[i] / size;
-  }
-  for (let i = first; i < first + size; i++) {
-    const [dx, dy] = [x[i] - cx, y[i] - cy];
-    const far = Math.hypot(dx, dy) || 1;
-    const kick = force * (0.4 + Math.random());
-    vx[i] += (dx / far) * kick;
-    vy[i] += (dy / far) * kick;
-  }
-  awake = true;
-}
-
 /** Under each group of bars, the letter it comes from. */
 function drawAxis() {
   $('.axis').replaceChildren(
@@ -483,7 +536,7 @@ function drawAxis() {
 
 // ---- Every frame ----
 
-const overlays = [[CHART, $('.axis')], [CARDS, grid], [DINNER, $('.bells')], [MAESTRO, $('.agents')]];
+const overlays = [[CHART, $('.axis')], [HIKES, $('.landmarks')], [BUSES, city], [MAESTRO, $('.agents')]];
 
 function step(seconds) {
   age += seconds;
@@ -497,9 +550,9 @@ function step(seconds) {
   // The surface, when it can be seen.
   const surfaceShown = seen < CHART + 0.98 || seen > WALK - 1;
   if (surfaceShown) {
-    surface.word = words[seen < CARDS ? 0 : 1].heights;
+    surface.word = words[seen < HIKES ? 0 : 1].heights;
     // The name is there from the start, on gentle ground. At the end it hides under the mountains first.
-    const noise = seen < CARDS ? mix(0.24, 0.07, ramp(0.15, 0.95, seen)) : mix(1, 0.07, ramp(0.15, 0.95, seen - WALK));
+    const noise = seen < HIKES ? mix(0.24, 0.07, ramp(0.15, 0.95, seen)) : mix(1, 0.07, ramp(0.15, 0.95, seen - WALK));
     const moving = !still.matches && (seen < CHART || seen > WALK - 1);
     // Lines travel down the slopes, and the ground shifts under them.
     if (moving) phase = (phase + seconds * 0.16) % 4;
@@ -509,28 +562,29 @@ function step(seconds) {
     busy = read(seconds) || moving || busy;
   }
 
-  if (seen > CARDS - 0.5) {
-    const all = SIZE * SIZE;
-    if (seen >= CARDS - 0.02 && reading < all) {
-      // Starts reading when the sheet is in place, and hurries up if the visitor moves on.
-      reading = still.matches ? all : Math.min(all, reading + seconds * (inside > 0.5 ? 160 : 48));
-      cards.readTo(Math.floor(reading));
-      tellPoints();
+  // The maps start when their dots are in place.
+  if (Math.abs(seen - HIKES) < (hikes.when ? 0.5 : 0.03) && hikes.tick(seconds, still.matches)) {
+    tellHikes();
+    busy = true;
+  }
+  if (Math.abs(seen - BUSES) < (buses.clock ? 0.5 : 0.03) && buses.stops) {
+    if (buses.from < 0) buses.leave(buses.named(PLACES[0].stop));
+    if (buses.tick(seconds, still.matches)) {
+      tellBuses();
       busy = true;
-    } else if (reading >= all && !still.matches) busy = cards.beckon(seconds) || busy;
+    }
   }
   // Words that belong to a drawing wait for it, and stay on it while the page slides under the dots.
   // They leave before the text below, or the next ground, can reach them.
   for (const [at, layer] of overlays) {
-    sections[at].classList.toggle('drawn', Math.abs(place - at) < (view.narrow || at === CHART ? 0.025 : 0.08) && Math.abs(seen - at) < 0.08);
+    const drawn = Math.abs(place - at) < (view.narrow || at === CHART ? 0.025 : 0.08) && Math.abs(seen - at) < 0.08;
+    sections[at].classList.toggle('drawn', drawn);
+    // Dots make room for the words as these appear.
+    const shown = clamp((layer.shown ?? 0) + (drawn ? seconds : -seconds) * 6);
+    busy ||= shown !== (layer.shown ?? 0);
+    layer.shown = shown;
     const slid = Math.abs(place - at) < 0.15 ? Math.round((place - at) * view.height) : 0;
     if (layer.slid !== slid) layer.style.translate = `0 ${(layer.slid = slid)}px`;
-  }
-  if (seen > DINNER - 0.02) {
-    const auto = 1 + Math.floor(clamp((place > DINNER ? 1 : inside - 0.05) / 0.6) * 4.99);
-    GUESTS.forEach((_, k) => {
-      if (answered[k] === undefined && k < auto) ring(k, true);
-    });
   }
   if (seen > MAESTRO - 0.03 && !started) {
     started = true;
