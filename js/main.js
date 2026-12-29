@@ -1,6 +1,6 @@
 import { DOT, makePainter } from './paint.js';
 import { AGENTS, Buses, Chart, Hikes, LANDMARKS, Maestro, PLACES, SEASONS, TASKS, rgb } from './scenes.js';
-import { COLS, COUNT, Surface, mix, relief, triangles } from './surface.js';
+import { COLS, COUNT, ROWS, Surface, TALL, mix, relief, triangles } from './surface.js';
 
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const glide = (t) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -19,7 +19,7 @@ const [low, high] = painter.flat ? [0.5, 2.6] : [0.55, 0.9];
 const sections = [...document.querySelectorAll('[data-scene]')];
 const quiet = [...document.querySelectorAll('[data-quiet] > :not(div), [data-quiet] > div > *, nav')];
 const note = $('.note');
-const inks = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--mark').trim()));
+const inks = sections.map((section) => Float32Array.from(rgb(getComputedStyle(section).getPropertyValue('--mark').trim())));
 const bright = sections.map((section) => rgb(getComputedStyle(section).getPropertyValue('--text').trim()));
 const [HERO, MAP, CHART, HIKES, BUSES, MAESTRO, WALK, END] = sections.keys();
 
@@ -48,36 +48,49 @@ let cameras = {};
 let tops = [];
 let place = 0; // 2.3 means: 30% of the way from scene 2 to scene 3.
 let seen = 0; // The same, a moment later: it follows the scroll smoothly.
-let inside = 0; // How far the current section has been scrolled while its scene holds.
 let age = 0;
 let phase = 0.37; // Where the contour lines are between one level and the next.
 let awake = true;
+let settled = false; // Whether the surface has nothing more to do.
 
 // ---- Layout ----
 
 /** The surface is seen twice from the side and then from above: first with LUCA in it, at the end with CIAO. */
 function aimCameras({ width, height, narrow, room }) {
   const above = { yaw: 0, pitch: Math.PI / 2, bend: 0, relief: 0.1 };
-  const hero = Math.min(width * 0.98, height * 1.62);
+  const hero = Math.min(width * 0.98, height * 1.62), shape = COLS / ROWS, large = clamp(width / 430, 1, 1.7);
+  // From above, on a phone: as wide as the screen, and as tall as the words below allow.
+  const page = (space) => ({ ...above, x: width / 2, y: space * 0.5, scale: width * 0.98, stretch: Math.min(TALL ? 1.2 : 3.2, (space * (TALL ? 0.94 : 0.8) * shape) / width), dot: TALL ? 0.85 * large : 0.55 });
   cameras = {
     [HERO]: narrow
-      ? { x: width * 0.53, y: room.hero * 0.54, scale: width * 0.98, yaw: -0.2, pitch: 0.95, bend: 0.6, relief: 0.13, stretch: 2.4, dot: 0.7 }
+      ? TALL
+        ? { x: width * 0.515, y: room.hero * 0.51, scale: width * 0.9, yaw: -0.15, pitch: 1, bend: 0.3, relief: 0.2, stretch: Math.min(1.25, (room.hero * shape) / width), dot: 0.95 * large }
+        : { x: width * 0.53, y: room.hero * 0.54, scale: width * 0.98, yaw: -0.2, pitch: 0.95, bend: 0.6, relief: 0.13, stretch: 2.4, dot: 0.7 }
       : { x: Math.max(width * 0.51, width - hero * 0.51), y: height * 0.335, scale: hero, yaw: -0.24, pitch: 0.78, bend: 0.7, relief: 0.13, stretch: 1.35, dot: 1.1 },
     [MAP]: narrow
-      ? { ...above, x: width / 2, y: room.map * 0.5, scale: width * 0.98, stretch: Math.min(3.2, (room.map * 0.8 * 3) / width), dot: 0.55 }
-      : { ...above, x: width / 2, y: room.map * 0.5 + 6, scale: width * 0.96, stretch: Math.min(1.3, (room.map * 0.9 * 3) / (width * 0.96)), dot: 0.85 },
+      ? page(room.map)
+      : { ...above, x: width / 2, y: room.map * 0.5 + 6, scale: width * 0.96, stretch: Math.min(1.3, (room.map * 0.9 * shape) / (width * 0.96)), dot: 0.85 },
     [WALK]: narrow
-      ? { x: width * 0.5, y: room.walk * 0.62, scale: width * 2, yaw: 0.42, pitch: 0.5, bend: 0.8, relief: 0.2, stretch: 1.5, dot: 0.9 }
+      ? { x: width * 0.5, y: room.walk * 0.62, scale: width * (TALL ? 1.7 : 2), yaw: TALL ? 0.26 : 0.42, pitch: 0.5, bend: 0.8, relief: 0.2, stretch: (TALL ? 0.7 : 0.5) * shape, dot: TALL ? 1.05 * large : 0.9 }
       : { x: width * 0.5, y: room.walk * 0.6, scale: Math.max(width, height * 1.5) * 1.16, yaw: 0.3, pitch: 0.46, bend: 0.85, relief: 0.17, stretch: 1.5, dot: 1.15 },
     [END]: narrow
-      ? { ...above, x: width / 2, y: room.end * 0.5, scale: width * 0.98, stretch: Math.min(3.2, (room.end * 0.8 * 3) / width), dot: 0.55 }
-      : { ...above, x: width / 2, y: room.end * 0.5 + 6, scale: width * 0.96, stretch: Math.min(1.5, (room.end * 0.92 * 3) / (width * 0.96)), dot: 0.85 },
+      ? page(room.end)
+      : { ...above, x: width / 2, y: room.end * 0.5 + 6, scale: width * 0.96, stretch: Math.min(1.5, (room.end * 0.92 * shape) / (width * 0.96)), dot: 0.85 },
   };
 }
 
-function measure() {
+const sizes = () => {
   const frame = sections[0].querySelector('.frame');
-  const [width, height, tall] = [frame.clientWidth, frame.clientHeight, canvas.clientHeight];
+  return [frame.clientWidth, frame.clientHeight, canvas.clientHeight];
+};
+/** On a phone the browser's bar comes and goes while you scroll. That changes nothing here. */
+function resized() {
+  const [width, height, tall] = sizes();
+  if (width !== view.width || height !== view.height || tall !== view.tall) measure();
+}
+
+function measure() {
+  const [width, height, tall] = sizes();
   for (const keep of holds) keep();
   tops = sections.map((section) => section.offsetTop);
   // How much each frame leaves free above its words.
@@ -91,8 +104,9 @@ function measure() {
   room.underMaestro = offsetTop + offsetHeight;
   if (view.width !== width || view.height !== height || view.tall !== tall || JSON.stringify(view.room) !== JSON.stringify(room)) {
     Object.assign(view, { width, height, tall, room, narrow: width <= 832 });
-    painter.resize(width, tall);
+    painter.resize(width, tall, sharp);
     aimCameras(view);
+    settled = false;
     chart.layout(view, cameras[MAP]);
     for (const scene of [hikes, buses, maestro]) scene.layout(view);
     drawAxis();
@@ -117,8 +131,6 @@ function follow() {
   while (now < sections.length - 1 && scroll >= tops[now + 1]) now++;
   const next = tops[now + 1];
   place = now + (next === undefined ? 0 : clamp((scroll - (next - view.height)) / view.height));
-  const hold = sections[now].offsetHeight - view.height;
-  inside = hold > 0 ? clamp((scroll - tops[now]) / hold) : 0;
   awake = true;
 }
 
@@ -182,52 +194,74 @@ function cameraNow() {
   return seen <= MAP ? between(cameras[HERO], cameras[MAP], glide(clamp(seen))) : cameras[MAP];
 }
 
+/** The surface as if it were a scene: where its dots are on the screen. */
+const flat = { x: floats(), y: floats(), r: floats(), inked: true };
+function layFlat(camera) {
+  for (let i = 0, o = 0; i < COUNT; i++, o += 4) {
+    const height = surface.height[i];
+    flat.x[i] = corners[o];
+    flat.y[i] = corners[o + 1];
+    flat.r[i] = camera.dot * (low + clamp(height, 0, 1.2) * high + (trace.shown && trace.shown * Math.exp(-(((height - trace.height) / 0.03) ** 2)) * 0.7));
+  }
+}
+
+let recolour = true; // Colours change slowly: every other frame is enough.
+
+/** Says whether every dot is on the surface, where they are fixed. */
 function aim(camera) {
   const from = Math.min(Math.floor(seen), END), t = seen - from;
-  const swell = (i) => (trace.shown ? trace.shown * Math.exp(-(((surface.height[i] - trace.height) / 0.03) ** 2)) : 0);
-  const radius = (i) => camera.dot * (low + clamp(surface.height[i], 0, 1.2) * high + swell(i) * 0.7);
-
-  // On the surface dots are fixed to it.
-  if (t === 0 ? isSurface(from) : isSurface(from) && isSurface(from + 1)) {
-    for (let i = 0, o = 0; i < COUNT; i++, o += 4) {
-      goalX[i] = corners[o];
-      goalY[i] = corners[o + 1];
-      depth[i] = corners[o + 2] - 0.004;
-      goalR[i] = radius(i);
-    }
+  if (isSurface(from) || (t > 0 && isSurface(from + 1))) layFlat(camera);
+  const a = scenes[from] ?? flat, b = scenes[from + 1] ?? flat;
+  if (a === flat && (t === 0 || b === flat)) {
+    goalX.set(flat.x);
+    goalY.set(flat.y);
+    goalR.set(flat.r);
+    for (let i = 0; i < COUNT; i++) depth[i] = corners[i * 4 + 2] - 0.004;
     return true;
   }
   depth.fill(-0.9);
-  const [a, b] = [scenes[from], scenes[from + 1]];
-  for (let i = 0, o = 0; i < COUNT; i++, o += 4) {
-    const e = t === 0 ? 0 : still.matches ? Number(t > 0.5) : glide(clamp((t - 0.06 - delay[i] * 0.84) / ((1 - LATEST) * 0.84)));
-    const [ax, ay, ar] = a ? [a.x[i], a.y[i], a.r[i]] : [corners[o], corners[o + 1], radius(i)];
-    const [bx, by, br] = e === 0 ? [ax, ay, ar] : b ? [b.x[i], b.y[i], b.r[i]] : [corners[o], corners[o + 1], radius(i)];
-    const arc = a === chart || b === chart ? 0 : Math.sin(Math.PI * e) * bend[i] * 0.35;
-    goalX[i] = mix(ax, bx, e) - clamp(by - ay, -900, 900) * arc;
-    goalY[i] = mix(ay, by, e) + clamp(bx - ax, -900, 900) * arc;
-    goalR[i] = mix(ar, br, e) + (from === MAESTRO ? Math.sin(Math.PI * e) * 0.7 : 0);
-    paintGoal(i, a, b, e, t);
+  if (t === 0) {
+    goalX.set(a.x);
+    goalY.set(a.y);
+    goalR.set(a.r);
+    if (a.inked) for (let i = 0; i < COUNT; i++) goalColor.set(inkAt(y[i]), i * 3);
+    else goalColor.set(a.color);
+    return false;
+  }
+  const jump = still.matches, straight = a === chart || b === chart, swell = from === MAESTRO ? 0.7 : 0;
+  // Colours change late in the journey, so nobody fades into the ground they are leaving.
+  // The night of the mountains is the exception: it lights up every dot it reaches.
+  const night = a === maestro && edges.length > 1 ? edges.at(-1).top : Infinity, dusk = ramp(0.02, 0.3, t);
+  const { x: ax, y: ay, r: ar, color: ac } = a, { x: bx, y: by, r: br, color: bc } = b;
+  for (let i = 0, at = 0; i < COUNT; i++, at += 3) {
+    const e = jump ? Number(t > 0.5) : glide(clamp((t - 0.06 - delay[i] * 0.84) / ((1 - LATEST) * 0.84)));
+    if (e === 0 || e === 1) {
+      const there = e === 1;
+      goalX[i] = there ? bx[i] : ax[i];
+      goalY[i] = there ? by[i] : ay[i];
+      goalR[i] = there ? br[i] : ar[i];
+    } else {
+      const dx = bx[i] - ax[i], dy = by[i] - ay[i];
+      const lift = Math.sin(Math.PI * e), arc = straight ? 0 : lift * bend[i] * 0.35;
+      goalX[i] = ax[i] + dx * e - clamp(dy, -900, 900) * arc;
+      goalY[i] = ay[i] + dy * e + clamp(dx, -900, 900) * arc;
+      goalR[i] = mix(ar[i], br[i], e) + lift * swell;
+    }
+    if (!recolour) continue;
+    // Scenes without colours of their own take the ink of the ground they are on.
+    const ink = inkAt(y[i]), turn = y[i] >= night ? dusk : ramp(0.45, 1, e);
+    const from = a.inked ? ink : ac, to = b.inked ? ink : bc, f = a.inked ? 0 : at, g = b.inked ? 0 : at;
+    goalColor[at] = mix(from[f], to[g], turn);
+    goalColor[at + 1] = mix(from[f + 1], to[g + 1], turn);
+    goalColor[at + 2] = mix(from[f + 2], to[g + 2], turn);
   }
   return false;
-}
-
-/** Scenes without colours of their own take the ink of the ground they are on. */
-function paintGoal(i, a, b, e, t) {
-  const ink = inkAt(y[i]);
-  // Late in the journey, so nobody fades into the ground they are leaving.
-  // The night of the mountains is the exception: it lights up every dot it reaches.
-  const night = a === maestro && edges.length > 1 && y[i] >= edges.at(-1).top;
-  const turn = night ? ramp(0.02, 0.3, t) : ramp(0.45, 1, e);
-  for (let c = 0; c < 3; c++) {
-    const at = i * 3 + c;
-    goalColor[at] = mix(a && !a.inked ? a.color[at] : ink[c], b && !b.inked ? b.color[at] : ink[c], turn);
-  }
 }
 
 let edges = [];
 function groundAt(py) {
   let ground = edges[0];
+  if (edges.length === 1) return ground;
   for (const edge of edges) if (py >= edge.top) ground = edge;
   return ground;
 }
@@ -238,14 +272,29 @@ const inkAt = (py) => groundAt(py).ink;
 const list = floats(COUNT * DOT);
 let boxes = [];
 
+/** Which squares of the screen have words nearby: most dots have none, and need no measuring. */
+const SQUARE = 32, EDGE = 64;
+let squares = new Uint8Array(0), wide = 0;
+function markWords() {
+  wide = Math.ceil((view.width + EDGE * 2) / SQUARE);
+  const high = Math.ceil((view.tall + EDGE * 2) / SQUARE);
+  if (squares.length !== wide * high) squares = new Uint8Array(wide * high);
+  squares.fill(0);
+  for (const { left, right, top, bottom, reach } of boxes) {
+    const to = Math.min(wide - 1, Math.floor((right + reach + EDGE) / SQUARE));
+    for (let row = Math.max(0, Math.floor((top - reach + EDGE) / SQUARE)); row <= Math.min(high - 1, Math.floor((bottom + reach + EDGE) / SQUARE)); row++) {
+      for (let col = Math.max(0, Math.floor((left - reach + EDGE) / SQUARE)); col <= to; col++) squares[row * wide + col] = 1;
+    }
+  }
+}
+
 /** Dots shrink to a whisper behind the text, so it can always be read. */
 function hush(px, py) {
   let least = 1;
   for (const box of boxes) {
     const dx = Math.max(box.left - px, px - box.right, 0);
     const dy = Math.max(box.top - py, py - box.bottom, 0);
-    const reach = box.reach ?? 32;
-    if (dx < reach && dy < reach) least = Math.min(least, 1 - (1 - clamp(Math.hypot(dx, dy) / reach)) * (box.shown ?? 1));
+    if (dx < box.reach && dy < box.reach) least = Math.min(least, 1 - (1 - clamp(Math.sqrt(dx * dx + dy * dy) / box.reach)) * box.shown);
   }
   return least;
 }
@@ -254,12 +303,12 @@ function draw(onSurface) {
   painter.clear();
   boxes = quiet.flatMap((element) => {
     const box = element.getBoundingClientRect();
-    return !box.height || box.bottom < -40 || box.top > view.tall + 40 ? [] : [{ left: box.left, right: box.left + element.inked, top: box.top, bottom: box.bottom }];
+    return !box.height || box.bottom < -40 || box.top > view.tall + 40 ? [] : [{ left: box.left, right: box.left + element.inked, top: box.top, bottom: box.bottom, reach: 32, shown: 1 }];
   });
 
   // The small print in the corner needs less room.
   const { left, right, top, bottom } = note.getBoundingClientRect();
-  if (bottom > 0) boxes.unshift({ left, right, top, bottom, reach: 12 });
+  if (bottom > 0) boxes.unshift({ left, right, top, bottom, reach: 12, shown: 1 });
 
   const strength = Math.max(1 - ramp(MAP + 0.04, MAP + 0.42, seen), ramp(WALK - 0.6, WALK - 0.1, seen)) * clamp(age * 1.6);
   if (strength > 0) {
@@ -275,10 +324,12 @@ function draw(onSurface) {
     }
   }
 
+  markWords();
   let n = 0;
   for (let i = 0; i < COUNT; i++) {
     if (x[i] < -30 || y[i] < -30 || x[i] > view.width + 30 || y[i] > view.tall + 30) continue;
-    const radius = r[i] * (boxes.length ? hush(x[i], y[i]) : 1);
+    const worded = squares[Math.floor((y[i] + EDGE) / SQUARE) * wide + Math.floor((x[i] + EDGE) / SQUARE)];
+    const radius = worded ? r[i] * hush(x[i], y[i]) : r[i];
     if (radius < 0.06) continue;
     const o = n++ * DOT;
     const ink = onSurface ? inkAt(y[i]) : null;
@@ -396,12 +447,17 @@ city.addEventListener('pointerleave', () => {
   tellStop();
 });
 hold($('.buses .score'), '45', 'minutes from Porta San Vitale (Via Massarenti), 1,161 stops reached');
+const grouped = new Intl.NumberFormat('en');
+grouped.format(1000); // The first time is slow: better now than in the middle of the scroll.
+let toldBuses = '';
 function tellBuses() {
   const { clock, last, start } = buses;
   const minutes = Math.min(last, Math.floor(clock)), reached = Math.max(1, buses.lit);
+  if (toldBuses === `${minutes} ${start}`) return;
+  toldBuses = `${minutes} ${start}`;
   say('#minutes', minutes);
   $('#minutes').style.color = `rgb(${buses.ink.map((value) => Math.round(value * 255))})`;
-  say('#reached', `${minutes === 1 ? 'minute' : 'minutes'} from ${start}, ${reached.toLocaleString('en')} ${reached === 1 ? 'stop' : 'stops'} reached`);
+  say('#reached', `${minutes === 1 ? 'minute' : 'minutes'} from ${start}, ${grouped.format(reached)} ${reached === 1 ? 'stop' : 'stops'} reached`);
   $('#minutes').parentElement.ariaBusy = minutes < last;
   tellStop();
 }
@@ -438,6 +494,8 @@ for (const [scene, name] of [[hikes, 'hikes'], [buses, 'buses']]) {
     .then((response) => response.json())
     .then((data) => {
       scene.read(data);
+      // The first journey is worked out now, so it doesn't get in the way of the scroll.
+      if (scene === buses) buses.leave(buses.named(PLACES[0].stop));
       delete section.dataset.map;
       scene.layout(view);
       placeNames();
@@ -522,6 +580,7 @@ function drawAxis() {
 
 const overlays = [[CHART, $('.axis')], [HIKES, $('.landmarks')], [BUSES, city], [MAESTRO, $('.agents')]];
 
+let settledColours = true;
 function step(seconds) {
   age += seconds;
   const gapToScroll = place - seen;
@@ -532,18 +591,20 @@ function step(seconds) {
 
   // The surface, when it can be seen.
   const surfaceShown = seen < CHART + 0.98 || seen > WALK - 1;
-  if (surfaceShown) {
+  const moving = !still.matches && (seen < CHART || seen > WALK - 1);
+  if (surfaceShown && (moving || !settled)) {
     surface.word = words[seen < HIKES ? 0 : 1].heights;
     // The name is there from the start, on gentle ground. At the end it hides under the mountains first.
     const noise = seen < HIKES ? mix(0.24, 0.07, ramp(0.15, 0.95, seen)) : mix(1, 0.07, ramp(0.15, 0.95, seen - WALK));
-    const moving = !still.matches && (seen < CHART || seen > WALK - 1);
     // Lines travel down the slopes, and the ground shifts under them.
     if (moving) phase = (phase + seconds * 0.16) % 4;
     surface.tick(moving ? seconds : 0, noise, still.matches ? 1 : ramp(0, 2.2, age));
     surface.project(cameraNow(), corners);
     chart.update(surface);
-    busy = read(seconds) || moving || busy;
+    // Under the chart it rests: once it's ready, there is nothing more to do.
+    settled = !moving && !still.matches && age > 2.2;
   }
+  if (surfaceShown) busy = read(seconds) || moving || busy;
 
   // The maps start when their dots are in place.
   if (Math.abs(seen - HIKES) < (hikes.when ? 0.5 : 0.03) && hikes.tick(seconds, still.matches)) {
@@ -551,7 +612,6 @@ function step(seconds) {
     busy = true;
   }
   if (Math.abs(seen - BUSES) < (buses.clock ? 0.5 : 0.03) && buses.stops) {
-    if (buses.from < 0) buses.leave(buses.named(PLACES[0].stop));
     if (buses.tick(seconds, still.matches)) {
       tellBuses();
       busy = true;
@@ -581,7 +641,7 @@ function step(seconds) {
   }
 
   const onSurface = aim(cameraNow());
-  let energy = 0;
+  let energy = 0, faded = true;
   if (onSurface || still.matches || age < 0.05) {
     x.set(goalX);
     y.set(goalY);
@@ -591,7 +651,7 @@ function step(seconds) {
     vy.fill(0);
   } else {
     const stiff = 130, drag = 19;
-    const fade = 1 - Math.exp(-seconds * 14);
+    const fade = 1 - Math.exp(-seconds * 14), blend = 1 - Math.exp(-seconds * 28);
     for (let i = 0; i < COUNT; i++) {
       const dx = goalX[i] - x[i], dy = goalY[i] - y[i];
       vx[i] += (dx * stiff - vx[i] * drag) * seconds;
@@ -599,28 +659,41 @@ function step(seconds) {
       x[i] += vx[i] * seconds;
       y[i] += vy[i] * seconds;
       r[i] += (goalR[i] - r[i]) * fade;
-      energy = Math.max(energy, Math.abs(dx) + Math.abs(dy), Math.abs(vx[i]) * 0.05, Math.abs(goalR[i] - r[i]) * 4);
+      const left = Math.abs(dx) + Math.abs(dy) + Math.abs(vx[i]) * 0.05 + Math.abs(goalR[i] - r[i]) * 4;
+      if (left > energy) energy = left;
     }
-    for (let c = 0; c < color.length; c++) {
+    for (let c = 0; recolour && c < color.length; c++) {
       const gap = goalColor[c] - color[c];
-      color[c] += gap * fade;
-      if (Math.abs(gap) > 0.01) energy = Math.max(energy, 1);
+      color[c] += gap * blend;
+      if (gap > 0.01 || gap < -0.01) faded = false;
     }
   }
+  if (recolour) settledColours = faded;
+  recolour = still.matches || !recolour;
   draw(onSurface);
-  return busy || energy > 0.12 || age < 1.5;
+  return busy || !settledColours || energy > 0.12 || age < 1.5;
 }
 
 let last = performance.now();
+// On a device that can't keep up, the drawing gets a little less sharp instead of jerky.
+let sharp = 2, pace = 16;
 function tick(now) {
-  const seconds = Math.min((now - last) / 1000, 1 / 30);
+  const passed = now - last, seconds = Math.min(passed / 1000, 1 / 30);
   last = now;
-  if (awake) awake = step(seconds);
+  if (awake) {
+    if (passed < 200) pace = mix(pace, passed, 0.04);
+    if (pace > 23 && sharp > 1.5) {
+      sharp -= 0.25;
+      pace = 16;
+      painter.resize(view.width, view.tall, sharp);
+    }
+    awake = step(seconds);
+  }
   requestAnimationFrame(tick);
 }
 
 addEventListener('scroll', follow, { passive: true });
-addEventListener('resize', measure);
+addEventListener('resize', resized);
 measure();
 document.fonts.ready.then(measure);
 seen = place;

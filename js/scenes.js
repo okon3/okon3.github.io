@@ -1,5 +1,5 @@
 // Arrangements of the same dots. Each scene fills x, y, r and color for every dot, in CSS pixels.
-import { COLS, ROWS } from './surface.js';
+import { COLS, ROWS, TALL } from './surface.js';
 
 export function rgb(hex) {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -19,7 +19,12 @@ class Scene {
     this.x[i] = x;
     this.y[i] = y;
     this.r[i] = r;
-    this.color.set(color, i * 3);
+    this.tint(i, color);
+  }
+  tint(i, color, from = 0) {
+    this.color[i * 3] = color[from];
+    this.color[i * 3 + 1] = color[from + 1];
+    this.color[i * 3 + 2] = color[from + 2];
   }
 }
 
@@ -32,7 +37,7 @@ export class Chart extends Scene {
     this.left = camera.x - camera.scale / 2;
     this.step = camera.scale / (COLS - 1);
     this.base = narrow ? room.chart - 52 : height * 0.93;
-    this.tall = narrow ? room.chart - 90 : height * 0.5;
+    this.tall = (narrow ? room.chart - 90 : height * 0.5) * (TALL ? 1.38 : 1.55);
   }
   update(surface) {
     const sums = new Float32Array(COLS);
@@ -42,7 +47,7 @@ export class Chart extends Scene {
       const col = i % COLS;
       const up = ROWS - Math.floor(i / COLS) - 0.5;
       this.x[i] = this.left + col * this.step;
-      this.y[i] = this.base - (up / ROWS) * (sums[col] / ROWS) * this.tall * 1.55;
+      this.y[i] = this.base - (up / ROWS) * (sums[col] / ROWS) * this.tall;
       this.r[i] = r;
     }
   }
@@ -93,6 +98,16 @@ export class Hikes extends Scene {
     });
     // The dots of a hike appear one after the other, in the order they were walked.
     months.forEach((_, hike) => this.trail.filter((dot) => dot.hike === hike).forEach((dot, n, list) => (dot.since = hike + n / list.length)));
+    // How much colour each dot of a trail gives to the ground around it.
+    for (const dot of this.trail) {
+      dot.around = [];
+      for (let r = Math.max(0, Math.floor(dot.row - 2.5)); r <= Math.min(rows - 1, dot.row + 2.5); r++) {
+        for (let c = Math.max(0, Math.floor(dot.column - 2.5)); c <= Math.min(columns - 1, dot.column + 2.5); c++) {
+          const amount = clamp((2.7 - Math.hypot(c + 0.5 - dot.column, r + 0.5 - dot.row)) / 1.4);
+          if (amount) dot.around.push({ cell: r * columns + c, amount });
+        }
+      }
+    }
     // Trails go last, so they are drawn over the ground.
     const cells = [...this.shade.keys()].sort((a, b) => (a % columns) - (b % columns));
     fromLeft(0, cells.length).forEach((i, n) => (cells[n] = [cells[n], i]));
@@ -111,8 +126,11 @@ export class Hikes extends Scene {
       this.x[i] = this.left + ((cell % columns) + 0.5) * gap;
       this.y[i] = (Math.floor(cell / columns) + 0.5) * gap;
     }
-    for (const { i, column, row } of this.trail) [this.x[i], this.y[i]] = this.spot([column, row]);
-    this.paint();
+    for (const { i, column, row, times } of this.trail) {
+      [this.x[i], this.y[i]] = this.spot([column, row]);
+      this.tint(i, scale(TREAD, (times - 1) / 6));
+    }
+    this.repaint();
   }
   spot([column, row]) {
     return [this.left + column * this.gap, row * this.gap];
@@ -126,7 +144,7 @@ export class Hikes extends Scene {
   choose(season) {
     this.season = season;
     this.when = this.total + 9;
-    this.paint();
+    this.repaint();
   }
   /** Time goes by, one hike after the other. A little longer than the last one, for its dots to settle. */
   tick(seconds, still) {
@@ -135,30 +153,30 @@ export class Hikes extends Scene {
     this.paint();
     return true;
   }
+  /** All of it, and not only what has changed. */
+  repaint() {
+    this.painted = new Float32Array(this.near.length).fill(-1);
+    this.paint();
+  }
   paint() {
-    const { near, gap, columns, rows, season, when } = this;
+    const { near, painted, gap, columns, season, when } = this;
     near.fill(0);
-    for (const { i, column, row, since, times, seasons } of this.trail) {
+    for (const { i, since, times, seasons, around } of this.trail) {
       const shown = season === ALWAYS ? since <= when : (seasons >> season) & 1;
-      const fresh = season === ALWAYS ? Math.exp((since - when) / 1.6) : 0;
+      const fresh = season === ALWAYS && shown ? Math.exp((since - when) / 1.6) : 0;
       this.r[i] = shown ? Math.max(1.15, gap * 0.25) * (1 + times * 0.05 + fresh * 1.3) : 0;
-      this.color.set(scale(TREAD, (times - 1) / 6), i * 3);
-      if (!shown) continue;
-      for (let r = Math.max(0, Math.floor(row - 2.5)); r <= Math.min(rows - 1, row + 2.5); r++) {
-        for (let c = Math.max(0, Math.floor(column - 2.5)); c <= Math.min(columns - 1, column + 2.5); c++) {
-          const cell = r * columns + c;
-          near[cell] = Math.max(near[cell], clamp((2.7 - Math.hypot(c + 0.5 - column, r + 0.5 - row)) / 1.4));
-        }
-      }
+      if (shown) for (const { cell, amount } of around) if (amount > near[cell]) near[cell] = amount;
     }
     const palette = GROUND.at(season);
     for (const [cell, i] of this.cells) {
-      const dark = this.shade[cell], here = near[cell];
-      const color = here ? scale(palette, this.height[cell] * 1.15).map((value, c) => INK[c] + (value * (1 - dark * 0.62) - INK[c]) * here) : INK;
+      const here = near[cell];
+      if (here === painted[cell]) continue;
+      painted[cell] = here;
+      const dark = this.shade[cell];
+      this.tint(i, here ? scale(palette, this.height[cell] * 1.15).map((value, c) => INK[c] + (value * (1 - dark * 0.62) - INK[c]) * here) : INK);
       // The sheet has no border: it thins out where the words begin.
       const edge = clamp((columns - (cell % columns)) / 5);
       this.r[i] = (gap * (0.06 + 0.56 * dark ** 0.8) * (1 - here) + gap * 0.6 * here) * edge;
-      this.color.set(color, i * 3);
     }
   }
 }
@@ -167,6 +185,7 @@ export class Hikes extends Scene {
 
 const NIGHT = rgb('#4b579f');
 const MINUTES = ['#fff6c2', '#ffc94f', '#ff8a4c', '#ee5a86', '#b268dc'].map(rgb);
+const SHADES = Array.from({ length: 256 }, (_, n) => scale(MINUTES, n / 255));
 export const PLACES = [
   { name: 'Piazza Maggiore', stop: 'Piazza Maggiore' },
   { name: 'Central station', stop: 'Stazione Centrale', from: 'the central station' },
@@ -185,6 +204,18 @@ export class Buses extends Scene {
     Object.assign(this, { side, last, walk });
     const [across, down] = [sums(x), y];
     this.stops = across.map((column, n) => ({ x: column, y: down[n], name: names[name[n]], minutes: Infinity }));
+    // The stops are in order from west to east, so the ones within a walk are close in the list too.
+    const reach = walk.farthest / 10;
+    this.onFoot = this.stops.map(() => []);
+    this.stops.forEach((a, n) => {
+      for (let m = n; m < this.stops.length && this.stops[m].x - a.x <= reach; m++) {
+        const far = Math.hypot(a.x - this.stops[m].x, a.y - this.stops[m].y);
+        if (far > reach) continue;
+        const seconds = (far * 10 * walk.detour) / walk.speed;
+        this.onFoot[n].push({ to: m, seconds });
+        if (m !== n) this.onFoot[m].push({ to: n, seconds });
+      }
+    });
     // Every bus going from one stop to the next, in order of departure.
     this.hops = [];
     let bus = 0;
@@ -249,14 +280,11 @@ export class Buses extends Scene {
     const [arrive, board, ride] = [0, 1, 2].map(() => new Float32Array(stops.length).fill(Infinity));
     const aboard = new Uint8Array(this.buses);
     const onFoot = (from, time, change) => {
-      const a = stops[from];
-      stops.forEach((b, to) => {
-        const metres = Math.hypot(a.x - b.x, a.y - b.y) * 10;
-        if (metres > walk.farthest) return;
-        const there = time + (metres * walk.detour) / walk.speed;
-        arrive[to] = Math.min(arrive[to], there);
-        board[to] = Math.min(board[to], there + change);
-      });
+      for (const { to, seconds } of this.onFoot[from]) {
+        const there = time + seconds;
+        if (there < arrive[to]) arrive[to] = there;
+        if (there + change < board[to]) board[to] = there + change;
+      }
     };
     onFoot(source, 0, 0);
     for (const { from, to, leaves, arrives, bus } of this.hops) {
@@ -289,7 +317,7 @@ export class Buses extends Scene {
       const glow = lit ? Math.exp((minutes - clock) / 1.5) : 0;
       const edge = this.fade ? clamp((this.x[dot.i] - box.left) / this.fade) : 1;
       this.r[dot.i] = (lit ? full * (1.1 - (minutes / last) * 0.3 + glow * 0.9) : dim) * edge;
-      this.color.set(lit ? scale(MINUTES, minutes / last) : NIGHT, dot.i * 3);
+      this.tint(dot.i, lit ? SHADES[Math.round((minutes / last) * 255)] : NIGHT);
     };
     const unit = clamp(this.zoom * 2.6, 0.9, 2.5);
     for (const dot of this.roads) light(dot, dot.a.minutes + (dot.b.minutes - dot.a.minutes) * dot.along || Infinity, unit * 0.55, unit);

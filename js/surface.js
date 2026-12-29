@@ -1,6 +1,10 @@
-// A measured surface: 192 × 64 heights.
-export const COLS = 192;
-export const ROWS = 64;
+// A measured surface: 12,288 heights, always. Wide on a computer, tall on a phone, where a word takes two lines.
+const upright = matchMedia('(max-width: 52rem) and (orientation: portrait)');
+export const TALL = upright.matches;
+// Turning a tablet asks for the other shape. Paper has a shape of its own, and that's no reason to start again.
+upright.addEventListener('change', () => matchMedia('print').matches || location.reload());
+export const COLS = TALL ? 96 : 192;
+export const ROWS = TALL ? 128 : 64;
 export const COUNT = COLS * ROWS;
 
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -27,15 +31,27 @@ export function relief(word, font) {
   canvas.height = ROWS * fine;
   const pen = canvas.getContext('2d', { willReadFrequently: true });
   pen.font = `900 400px ${font}`;
-  const size = pen.measureText(word);
-  const inked = size.actualBoundingBoxRight + size.actualBoundingBoxLeft;
-  const tall = size.actualBoundingBoxAscent + size.actualBoundingBoxDescent;
-  const [marginX, marginY] = [0.045, 0.15];
-  const scaleX = (canvas.width * (1 - marginX * 2)) / inked;
-  const scaleY = (canvas.height * (1 - marginY * 2)) / tall;
+  const half = word.length / 2;
+  const lines = TALL ? [word.slice(0, half), word.slice(half)] : [word];
+  const [marginX, marginY, between] = TALL ? [0.05, 0.07, 0.07] : [0.045, 0.15, 0];
   const left = canvas.width * marginX;
-  pen.setTransform(scaleX, 0, 0, scaleY, left + size.actualBoundingBoxLeft * scaleX, canvas.height * marginY + size.actualBoundingBoxAscent * scaleY);
-  pen.fillText(word, 0, 0);
+  const each = (canvas.height * (1 - marginY * 2 - between * (lines.length - 1))) / lines.length;
+  const letters = lines.map((line, k) => {
+    const size = pen.measureText(line);
+    const scaleX = (canvas.width - left * 2) / (size.actualBoundingBoxRight + size.actualBoundingBoxLeft);
+    const scaleY = each / (size.actualBoundingBoxAscent + size.actualBoundingBoxDescent);
+    const top = canvas.height * marginY + k * (each + canvas.height * between);
+    const start = left + size.actualBoundingBoxLeft * scaleX;
+    pen.setTransform(scaleX, 0, 0, scaleY, start, top + size.actualBoundingBoxAscent * scaleY);
+    pen.fillText(line, 0, 0);
+    let before = 0;
+    return [...line].map((letter, at) => {
+      const after = pen.measureText(line.slice(0, at + 1)).width;
+      const middle = (before + after) / 2;
+      before = after;
+      return { letter, at: (start + middle * scaleX) / canvas.width };
+    });
+  });
   const pixels = pen.getImageData(0, 0, canvas.width, canvas.height).data;
   const heights = new Float32Array(COUNT);
   for (let y = 0; y < canvas.height; y++) {
@@ -46,15 +62,9 @@ export function relief(word, font) {
   // Steep near the edge, rounded on top: a hill, not a step.
   const steep = blur(heights, 1), round = blur(heights, 4);
   for (let i = 0; i < COUNT; i++) heights[i] = steep[i] * 0.42 + round[i] * 0.72;
-
-  let before = 0;
-  const letters = [...word].map((letter, at) => {
-    const after = pen.measureText(word.slice(0, at + 1)).width;
-    const middle = (before + after) / 2;
-    before = after;
-    return { letter, at: (left + middle * scaleX) / canvas.width };
-  });
-  return { heights, letters };
+  // Letters one above the other share their columns.
+  const [first, ...others] = letters;
+  return { heights, letters: first.map(({ letter, at }, k) => ({ letter: [letter, ...others.map((line) => line[k].letter)].join(' + '), at })) };
 }
 
 function blur(source, radius) {
@@ -79,22 +89,31 @@ export class Surface {
   constructor() {
     this.height = new Float32Array(COUNT);
     this.word = new Float32Array(COUNT);
+    this.rough = new Float32Array(COUNT);
     this.clock = 0;
+    this.refreshed = -1;
   }
 
   /** `noise` goes from 0, only the word, to 1, only noise. `risen` goes from 0, flat, to 1. */
   tick(seconds, noise, risen) {
     this.clock += seconds;
-    const t = this.clock;
+    if (this.clock - this.refreshed > 0.04) this.refresh();
+    for (let i = 0; i < COUNT; i++) this.height[i] = mix(this.word[i], this.rough[i], noise) * risen;
+  }
+
+  /** The ground shifts so slowly that not every frame needs a new one. */
+  refresh() {
+    const t = (this.refreshed = this.clock);
+    const across = Float32Array.from({ length: COLS }, (_, col) => 1.7 * Math.sin((col / COLS) * 11 + t * 0.1));
     for (let row = 0, i = 0; row < ROWS; row++) {
       const v = row / COLS;
+      const down = 2.2 * Math.sin(v * 13 - t * 0.13);
       for (let col = 0; col < COLS; col++, i++) {
         const u = col / COLS;
-        const a = Math.sin(u * 17 + t * 0.21 + 2.2 * Math.sin(v * 13 - t * 0.13));
-        const b = Math.sin(v * 31 - t * 0.17 + 1.7 * Math.sin(u * 11 + t * 0.1));
+        const a = Math.sin(u * 17 + t * 0.21 + down);
+        const b = Math.sin(v * 31 - t * 0.17 + across[col]);
         const c = Math.sin((u + v) * 43 + a * 1.3) * Math.sin((u - v) * 37 - b);
-        const rough = 0.42 + a * 0.2 + b * 0.17 + c * 0.17;
-        this.height[i] = mix(this.word[i], rough, noise) * risen;
+        this.rough[i] = 0.42 + a * 0.2 + b * 0.17 + c * 0.17;
       }
     }
   }

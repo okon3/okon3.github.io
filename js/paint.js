@@ -35,7 +35,7 @@ precision highp float;
 varying highp float height;
 uniform float strength, levels, weight, edge, phase, traced, trace;
 uniform vec3 above, below, traceAbove, traceBelow;
-uniform vec4 quiet[8];
+uniform vec4 quiet[8]; uniform int boxes;
 void main() {
   float level = height * levels + phase;
   float slope = max(fwidth(level), 1e-5);
@@ -48,6 +48,7 @@ void main() {
   a = max(a * (1. - trace * .3), on);
   // Faint behind the words: each box is left, bottom, right, top.
   for (int i = 0; i < 8; i++) {
+    if (i >= boxes) break;
     vec2 out_ = max(max(quiet[i].xy - gl_FragCoord.xy, gl_FragCoord.xy - quiet[i].zw), 0.);
     a *= clamp(length(out_) / 40., 0., 1.);
   }
@@ -76,10 +77,24 @@ function withWebGL(canvas, gl, triangles) {
     return made;
   }
 
+  /** Where the values of a program go. Asked once, because asking is slow. */
+  function places(made) {
+    const found = { program: made };
+    for (let i = 0; i < gl.getProgramParameter(made, gl.ACTIVE_UNIFORMS); i++) {
+      const { name } = gl.getActiveUniform(made, i);
+      found[name.replace('[0]', '')] = gl.getUniformLocation(made, name);
+    }
+    for (let i = 0; i < gl.getProgramParameter(made, gl.ACTIVE_ATTRIBUTES); i++) {
+      const { name } = gl.getActiveAttrib(made, i);
+      found[name] = gl.getAttribLocation(made, name);
+    }
+    return found;
+  }
+
   function setUp() {
     lines = gl.getExtension('OES_standard_derivatives');
-    dots = program(DOT_VERTEX, DOT_FRAGMENT);
-    if (lines) surface = program(SURFACE_VERTEX, SURFACE_FRAGMENT);
+    dots = places(program(DOT_VERTEX, DOT_FRAGMENT));
+    if (lines) surface = places(program(SURFACE_VERTEX, SURFACE_FRAGMENT));
     [dotBuffer, cornerBuffer, indexBuffer] = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW);
@@ -93,12 +108,11 @@ function withWebGL(canvas, gl, triangles) {
   canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
   canvas.addEventListener('webglcontextrestored', setUp);
 
-  const uniform = (made, name) => gl.getUniformLocation(made, name);
 
   return {
     flat: !lines,
-    resize(w, h) {
-      ratio = Math.min(window.devicePixelRatio || 1, 2);
+    resize(w, h, sharp) {
+      ratio = Math.min(window.devicePixelRatio || 1, sharp);
       [width, height] = [w, h];
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
@@ -112,27 +126,27 @@ function withWebGL(canvas, gl, triangles) {
     /** `edge` is the height on screen where the ground changes colour, and the ink with it. */
     surface(corners, { strength, levels, weight, edge, above, below, boxes, phase, trace }) {
       if (!lines || strength <= 0) return;
-      gl.useProgram(surface);
-      gl.uniform2f(uniform(surface, 'size'), width, height);
-      gl.uniform1f(uniform(surface, 'strength'), strength);
-      gl.uniform1f(uniform(surface, 'levels'), levels);
-      gl.uniform1f(uniform(surface, 'phase'), phase);
-      gl.uniform1f(uniform(surface, 'traced'), trace.height);
-      gl.uniform1f(uniform(surface, 'trace'), trace.shown);
-      gl.uniform3fv(uniform(surface, 'traceAbove'), trace.above);
-      gl.uniform3fv(uniform(surface, 'traceBelow'), trace.below);
-      gl.uniform1f(uniform(surface, 'weight'), weight * ratio);
-      gl.uniform1f(uniform(surface, 'edge'), (height - edge) * ratio);
+      gl.useProgram(surface.program);
+      gl.uniform2f(surface.size, width, height);
+      gl.uniform1f(surface.strength, strength);
+      gl.uniform1f(surface.levels, levels);
+      gl.uniform1f(surface.phase, phase);
+      gl.uniform1f(surface.traced, trace.height);
+      gl.uniform1f(surface.trace, trace.shown);
+      gl.uniform3fv(surface.traceAbove, trace.above);
+      gl.uniform3fv(surface.traceBelow, trace.below);
+      gl.uniform1f(surface.weight, weight * ratio);
+      gl.uniform1f(surface.edge, (height - edge) * ratio);
       const quiet = new Float32Array(32).fill(-1e5);
       boxes.slice(0, 8).forEach((box, i) => quiet.set([box.left, height - box.bottom, box.right, height - box.top].map((edge) => edge * ratio), i * 4));
-      gl.uniform4fv(uniform(surface, 'quiet'), quiet);
-      gl.uniform3fv(uniform(surface, 'above'), above);
-      gl.uniform3fv(uniform(surface, 'below'), below);
+      gl.uniform4fv(surface.quiet, quiet);
+      gl.uniform1i(surface.boxes, Math.min(8, boxes.length));
+      gl.uniform3fv(surface.above, above);
+      gl.uniform3fv(surface.below, below);
       gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, corners, gl.DYNAMIC_DRAW);
-      const corner = gl.getAttribLocation(surface, 'corner');
-      gl.enableVertexAttribArray(corner);
-      gl.vertexAttribPointer(corner, 4, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(surface.corner);
+      gl.vertexAttribPointer(surface.corner, 4, gl.FLOAT, false, 0, 0);
       // First only the depth, so hills hide what is behind them; then the lines.
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.colorMask(false, false, false, false);
@@ -145,16 +159,15 @@ function withWebGL(canvas, gl, triangles) {
     dots(data, count) {
       if (!count) return;
       gl.depthMask(false);
-      gl.useProgram(dots);
-      gl.uniform2f(uniform(dots, 'size'), width, height);
-      gl.uniform1f(uniform(dots, 'ratio'), ratio);
+      gl.useProgram(dots.program);
+      gl.uniform2f(dots.size, width, height);
+      gl.uniform1f(dots.ratio, ratio);
       gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * DOT), gl.DYNAMIC_DRAW);
-      const [dot, color] = [gl.getAttribLocation(dots, 'dot'), gl.getAttribLocation(dots, 'color')];
-      gl.enableVertexAttribArray(dot);
-      gl.enableVertexAttribArray(color);
-      gl.vertexAttribPointer(dot, 4, gl.FLOAT, false, DOT * 4, 0);
-      gl.vertexAttribPointer(color, 3, gl.FLOAT, false, DOT * 4, 16);
+      gl.enableVertexAttribArray(dots.dot);
+      gl.enableVertexAttribArray(dots.color);
+      gl.vertexAttribPointer(dots.dot, 4, gl.FLOAT, false, DOT * 4, 0);
+      gl.vertexAttribPointer(dots.color, 3, gl.FLOAT, false, DOT * 4, 16);
       gl.drawArrays(gl.POINTS, 0, count);
     },
   };
@@ -166,8 +179,8 @@ function withCanvas(canvas) {
   let width = 1, height = 1;
   return {
     flat: true,
-    resize(w, h) {
-      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    resize(w, h, sharp) {
+      const ratio = Math.min(window.devicePixelRatio || 1, sharp, 1.5);
       [width, height] = [w, h];
       canvas.width = w * ratio;
       canvas.height = h * ratio;
